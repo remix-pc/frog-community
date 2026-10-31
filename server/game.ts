@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { Server } from 'socket.io';
-import { parseAppearance, parseMessage, parseProfile, type ClientEvents, type ServerEvents, type Player, type Point, type ChatMessage, type MapId, type WorldState } from '../shared/protocol.js';
+import { EMOTE_COOLDOWN, parseAction, parseAppearance, parseEmote, parseMessage, parseProfile, WAVE_DURATION, type ClientEvents, type ServerEvents, type Player, type Point, type ChatMessage, type MapId, type WorldState } from '../shared/protocol.js';
 import { findPath, SPAWN, WORLD } from '../shared/world.js';
 import { atPortal, CINEMA_SEATS, PORTALS } from '../shared/cinema.js';
 import { ARCADE, arcadeDistance } from '../shared/arcade.js';
@@ -21,6 +21,8 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
   // Includes both occupied seats and reservations made while walking to a seat.
   const seatOwners = new Map<string, string>();
   const pendingSeats = new Map<string, string>();
+  // A wave is a short gesture; other actions last until the frog moves.
+  const waveEnds = new Map<string, number>();
   const occupants = (mapId: MapId) => [...players.values()].filter(p => p.mapId === mapId);
   const snapshot = (mapId: MapId): WorldState => ({ mapId, players: occupants(mapId), messages: [...histories[mapId]] });
   const releaseSeat = (player: Player) => {
@@ -52,11 +54,12 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
   app.get('/health', (_req, res) => res.json({ status: 'ok', players: players.size }));
   app.use(express.static(resolve('dist')));
   io.on('connection', socket => {
-    let lastMessage = 0, lastMove = 0;
+    let lastMessage = 0, lastMove = 0, lastEmote = 0;
     const leave = () => {
       rounds.delete(socket.id);
       fireflyRounds.delete(socket.id);
       paths.delete(socket.id);
+      waveEnds.delete(socket.id);
       const player = players.get(socket.id);
       if (player) {
         releaseSeat(player);
@@ -73,7 +76,7 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
       if (players.size >= 20) return reply({ ok: false, error: 'A praça está cheia! Tente novamente em instantes.' });
       if ([...players.values()].some(p => p.nickname.toLocaleLowerCase('pt-BR') === profile.nickname.toLocaleLowerCase('pt-BR'))) return reply({ ok: false, error: 'Esse apelido já está no brejo. Escolha outro.' });
       const index = players.size;
-      const player: Player = { ...profile, id: socket.id, x: SPAWN.x + (index % 5) * 28 - 56, y: SPAWN.y + Math.floor(index / 5) * 24, moving: false, facing: 1, mapId: 'plaza', seatId: null };
+      const player: Player = { ...profile, id: socket.id, x: SPAWN.x + (index % 5) * 28 - 56, y: SPAWN.y + Math.floor(index / 5) * 24, moving: false, facing: 1, mapId: 'plaza', seatId: null, action: null };
       players.set(socket.id, player);
       void socket.join('plaza');
       reply({ ok: true, data: { selfId: socket.id, state: snapshot('plaza') } });
@@ -98,7 +101,21 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
       const path = findPath(player, destination, player.mapId);
       if (!path) { socket.emit('game:error', 'Escolha um ponto no caminho ou na grama.'); return; }
       releaseSeat(player);
+      player.action = null;
       paths.set(socket.id, path);
+    });
+    socket.on('player:emote', input => {
+      const player = players.get(socket.id), emote = parseEmote(input), now = Date.now();
+      if (!player || !emote || now - lastEmote < EMOTE_COOLDOWN) return;
+      lastEmote = now;
+      io.to(player.mapId).emit('player:emote', player.id, emote);
+    });
+    socket.on('player:action', input => {
+      const player = players.get(socket.id), action = parseAction(input);
+      if (!player || action === undefined || player.seatId || pendingSeats.has(player.id) || rounds.has(socket.id) || fireflyRounds.has(socket.id)) return;
+      paths.delete(socket.id); player.moving = false;
+      player.action = action;
+      if (action === 'wave') waveEnds.set(player.id, Date.now() + WAVE_DURATION); else waveEnds.delete(player.id);
     });
     socket.on('player:sit', (seatId, reply) => {
       if (typeof reply !== 'function') return;
@@ -116,6 +133,7 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
       const path = findPath(player, seat.access, 'cinema');
       if (!path) return reply({ ok: false, error: 'Não foi possível chegar a essa cadeira.' });
       releaseSeat(player);
+      player.action = null;
       seatOwners.set(seat.id, player.id);
       pendingSeats.set(player.id, seat.id);
       paths.set(player.id, path);
@@ -126,7 +144,7 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
       const player = players.get(socket.id);
       if (rounds.has(socket.id) || fireflyRounds.has(socket.id)) return reply({ ok: false, error: 'Você já está jogando.' });
       if (!player || player.mapId !== 'plaza' || arcadeDistance(player) > ARCADE.enterRadius) return reply({ ok: false, error: 'Chegue perto do fliperama para jogar.' });
-      paths.delete(socket.id); player.moving = false;
+      paths.delete(socket.id); player.moving = false; player.action = null;
       const round = new ArcadeRound(options.arcadeNow); rounds.set(socket.id, round);
       reply({ ok: true, data: round.snapshot() });
     });
@@ -145,7 +163,7 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
       const player = players.get(socket.id);
       if (rounds.has(socket.id) || fireflyRounds.has(socket.id)) return reply({ ok: false, error: 'Você já está jogando.' });
       if (!player || player.mapId !== 'plaza' || arcadeDistance(player, FIREFLY) > FIREFLY.enterRadius) return reply({ ok: false, error: 'Chegue perto do fliperama para jogar.' });
-      paths.delete(socket.id); player.moving = false;
+      paths.delete(socket.id); player.moving = false; player.action = null;
       const round = new FireflyRound(options.arcadeNow); fireflyRounds.set(socket.id, round);
       reply({ ok: true, data: round.snapshot() });
     });
@@ -195,6 +213,12 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
       }
     }
     const now = performance.now(), delta = Math.min((now - previous) / 1000, 0.2); previous = now;
+    for (const [id, end] of waveEnds) {
+      if (Date.now() < end) continue;
+      waveEnds.delete(id);
+      const player = players.get(id);
+      if (player?.action === 'wave') player.action = null;
+    }
     for (const player of players.values()) {
       const path = paths.get(player.id);
       let budget = WORLD.speed * delta;
@@ -216,6 +240,7 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
         const previousMap = player.mapId, portal = PORTALS[previousMap];
         paths.delete(player.id);
         releaseSeat(player);
+        player.action = null;
         void socket.leave(previousMap);
         io.to(previousMap).emit('player:left', player.id);
         player.mapId = portal.destination;

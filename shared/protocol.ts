@@ -27,10 +27,24 @@ export type Appearance = {
   hat: (typeof HATS)[number]['id'];
 };
 export const DEFAULT_APPEARANCE: Appearance = { outfit: null, glasses: null, hat: null };
+export const EMOTES = [
+  { id: 'smile', emoji: '😀', name: 'Sorriso' }, { id: 'laugh', emoji: '😂', name: 'Risada' },
+  { id: 'love', emoji: '😍', name: 'Apaixonado' }, { id: 'wow', emoji: '😮', name: 'Surpresa' },
+  { id: 'sad', emoji: '😢', name: 'Triste' }, { id: 'angry', emoji: '😡', name: 'Bravo' },
+  { id: 'hi', emoji: '👋', name: 'Oi' }, { id: 'heart', emoji: '❤️', name: 'Coração' },
+  { id: 'frog', emoji: '🐸', name: 'Sapo' }, { id: 'fly', emoji: '🪰', name: 'Mosca' }
+] as const;
+export type EmoteId = (typeof EMOTES)[number]['id'];
+export const ACTIONS = [
+  { id: 'dance', name: 'Dançar', key: 'd' }, { id: 'wave', name: 'Acenar', key: 'w' }, { id: 'sit', name: 'Sentar', key: 's' }
+] as const;
+export type Action = (typeof ACTIONS)[number]['id'];
+export const EMOTE_COOLDOWN = 700;
+export const WAVE_DURATION = 2500;
 export type Point = { x: number; y: number };
 export type MapId = 'plaza' | 'cinema';
 export type Profile = { nickname: string; color: string; appearance: Appearance };
-export type Player = Profile & Point & { id: string; moving: boolean; facing: number; mapId: MapId; seatId: string | null };
+export type Player = Profile & Point & { id: string; moving: boolean; facing: number; mapId: MapId; seatId: string | null; action: Action | null };
 export type ChatMessage = { id: string; playerId: string; nickname: string; color: string; appearance: Appearance; text: string; sentAt: number; mapId: MapId };
 export type WorldState = { mapId: MapId; players: Player[]; messages: ChatMessage[] };
 export type Reply<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
@@ -46,6 +60,8 @@ export interface ClientEvents {
   'player:appearance': (appearance: Appearance, reply: (result: Reply<Appearance>) => void) => void;
   'player:move': (destination: Point) => void;
   'player:sit': (seatId: string, reply: (result: Reply) => void) => void;
+  'player:emote': (emoteId: EmoteId) => void;
+  'player:action': (action: Action | null) => void;
   'chat:send': (text: string, reply: (result: Reply) => void) => void;
   'player:leave': () => void;
 }
@@ -58,6 +74,7 @@ export interface ServerEvents {
   'player:joined': (player: Player) => void;
   'player:appearance': (id: string, appearance: Appearance) => void;
   'player:left': (id: string) => void;
+  'player:emote': (id: string, emoteId: EmoteId) => void;
   'chat:message': (message: ChatMessage) => void;
   'game:error': (message: string) => void;
 }
@@ -80,6 +97,9 @@ export function parseAppearance(value: unknown): Appearance | null {
   if (!HATS.some(option => option.id === hat)) return null;
   return { outfit: outfit as Appearance['outfit'], glasses: glasses as Appearance['glasses'], hat: hat as Appearance['hat'] };
 }
+export const parseEmote = (value: unknown): EmoteId | null => EMOTES.find(e => e.id === value)?.id ?? null;
+// undefined means invalid; null clears the current action.
+export const parseAction = (value: unknown): Action | null | undefined => value === null ? null : ACTIONS.find(a => a.id === value)?.id;
 export function parseMessage(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();

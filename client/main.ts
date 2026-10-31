@@ -1,10 +1,11 @@
 import { io, type Socket } from 'socket.io-client';
-import { COLORS, DEFAULT_APPEARANCE, GLASSES, HATS, OUTFITS, parseProfile, type Appearance, type ChatMessage, type ClientEvents, type MapId, type Player, type Profile, type ServerEvents, type WorldState } from '../shared/protocol';
+import { COLORS, DEFAULT_APPEARANCE, EMOTES, GLASSES, HATS, OUTFITS, parseProfile, type Appearance, type ChatMessage, type ClientEvents, type MapId, type Player, type Profile, type ServerEvents, type WorldState } from '../shared/protocol';
 import { dataSvg, frogSvg } from './art';
 import { createPlaza } from './scene';
 import { createTwitchScreen } from './twitch-screen';
 import { ArcadeUI } from './arcade';
 import { FireflyUI } from './firefly';
+import { EmoteUI } from './emotes';
 import { isNightInSaoPaulo } from './time';
 import './style.css';
 import './game-chat.css';
@@ -31,7 +32,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div id="world"></div>
       <div class="location-card"><span class="location-icon">${icons.leaf}</span><div><small>SEU PONTO DE ENCONTRO</small><h1>Praça do Brejo</h1></div><span class="live-dot" title="Praça online"></span></div>
       <div class="world-caption" id="world-caption"><span class="sun-symbol">☀</span><span id="world-time-label">Um bom dia para dar um pulo.</span></div>
-      <div class="world-help"><span class="mouse-icon"></span>Clique no chão para explorar<span class="help-separator"></span><kbd>Enter</kbd> para conversar</div>
+      <div class="world-help"><span class="mouse-icon"></span>Clique no chão para explorar<span class="help-separator"></span><kbd>Enter</kbd> para conversar<span class="help-separator"></span><kbd>E</kbd> emotes</div>
       <div id="toast" class="toast" role="status" hidden></div>
       <div class="world-signature">DEVAGAR TAMBÉM É UM CAMINHO.</div>
     <aside id="game-chat" class="sidebar game-chat" aria-label="Chat dentro da praça">
@@ -84,6 +85,8 @@ let toastTimer: ReturnType<typeof setTimeout>;
 const arcade = new ArcadeUI(socket, controls);
 const firefly = new FireflyUI(socket, controls, () => !arcade.active && !appearanceDialog.open);
 const appearanceDialog = el<HTMLDialogElement>('appearance-dialog');
+const emotes = new EmoteUI(socket, () => joined && socket.connected && !arcade.active && !firefly.active && !appearanceDialog.open);
+el('customize-button').before(emotes.button);
 try { const saved = parseProfile(JSON.parse(localStorage.getItem('frog-profile') || 'null')); if (saved) { el<HTMLInputElement>('nickname').value = saved.nickname; selectedColor = saved.color; selectedAppearance = saved.appearance; } } catch { /* Storage may be unavailable in private browsers. */ }
 const appearanceGroups = [
   { key: 'outfit', title: 'Roupas', options: OUTFITS },
@@ -196,6 +199,7 @@ function controls() {
   const ready = joined && socket.connected;
   scene.setEnabled(ready && !arcade.active && !firefly.active && !appearanceDialog.open); el<HTMLTextAreaElement>('message-input').disabled = !ready; el<HTMLButtonElement>('send-button').disabled = !ready || sending; el<HTMLButtonElement>('leave-button').disabled = !profile;
   el<HTMLButtonElement>('customize-button').disabled = !ready || arcade.active || firefly.active;
+  emotes.setEnabled(ready && !arcade.active && !firefly.active && !appearanceDialog.open);
   el<HTMLButtonElement>('appearance-save').disabled = !ready || savingAppearance;
   el<HTMLButtonElement>('appearance-cancel').disabled = savingAppearance;
   el<HTMLButtonElement>('appearance-close').disabled = savingAppearance;
@@ -258,7 +262,7 @@ function applyWorld(state: WorldState) {
   el('leave-button').title = cinema ? 'Sair do cinema' : 'Sair da praça';
   document.querySelector('.world-help')!.innerHTML = cinema
     ? 'Clique em uma cadeira para sentar<span class="help-separator"></span>No chão para levantar'
-    : '<span class="mouse-icon"></span>Clique no chão para explorar<span class="help-separator"></span><kbd>Enter</kbd> para conversar';
+    : '<span class="mouse-icon"></span>Clique no chão para explorar<span class="help-separator"></span><kbd>Enter</kbd> para conversar<span class="help-separator"></span><kbd>E</kbd> emotes';
   renderMessages(); renderPeople(); controls();
   el('messages').scrollTop = el('messages').scrollHeight;
 }
@@ -328,6 +332,7 @@ socket.on('player:appearance', (id, appearance) => {
 });
 socket.on('player:left', id => { players = players.filter(p => p.id !== id); scene.setPlayers(players); renderPeople(); });
 socket.on('chat:message', message => { if (!joined || message.mapId !== currentMap) return; messages.push(message); if (messages.length > 50) messages.shift(); renderMessages(); if (!muted.has(message.playerId)) scene.showBubble(message.playerId, message.text); });
+socket.on('player:emote', (id, emoteId) => { if (joined && !muted.has(id)) scene.showEmote(id, EMOTES.find(e => e.id === emoteId)?.emoji ?? ''); });
 socket.on('game:error', toast);
 scene.onMove = point => { if (joined && socket.connected) socket.emit('player:move', point); };
 scene.onSit = seatId => {

@@ -1,0 +1,46 @@
+#emote-button { font-size: 15px; line-height: 1; font-family: 'Segoe UI Emoji', sans-serif; }
+
+.emote-menu {
+  position: absolute;
+  z-index: 5;
+  right: 22px;
+  bottom: 92px;
+  width: 260px;
+  padding: 12px;
+  border: 1px solid #ffffff80;
+  border-radius: 14px;
+  background: #fbfaf0f5;
+  box-shadow: 0 8px 28px #2c503d26;
+  color: #2f5a40;
+}
+.world-panel[data-map-id="cinema"] .emote-menu { left: 22px; right: auto; }
+
+.emote-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.emote-grid button {
+  height: 40px;
+  border: 1px solid #dce3cd;
+  border-radius: 10px;
+  background: #fffef8;
+  font: 22px 'Segoe UI Emoji', sans-serif;
+}
+.emote-grid button:hover { background: #e8f0db; transform: translateY(-1px); }
+
+.emote-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 8px; }
+.emote-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 9px;
+  border: 1px solid #c9d7b6;
+  border-radius: 9px;
+  background: #e8f0db;
+  font-size: 11px;
+  font-weight: bold;
+}
+.emote-actions button:hover { background: #d9e7c6; }
+.emote-menu p { margin: 9px 0 0; font-size: 9px; color: #8a947e; text-align: center; }
+
+@media (min-width: 1600px) {
+  .emote-menu { right: 28px; bottom: 98px; }
+  .world-panel[data-map-id="cinema"] .emote-menu { left: 28px; }
+}

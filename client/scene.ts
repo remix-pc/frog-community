@@ -7,7 +7,7 @@ import { FIREFLY } from '../shared/firefly';
 import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES, PORTALS } from '../shared/cinema';
 import { cinemaChairSvg, cinemaGroundSvg, cinemaScreenSvg, seatedCapSvg, seatedFrogSvg, seatedGlassesSvg, seatedOutfitSvg } from './cinema-art';
 
-type Avatar = { root: Phaser.GameObjects.Container; visual: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse; layers: Record<keyof Appearance, Phaser.GameObjects.Image>; rendered: string; target: Player; phase: number };
+type Avatar = { root: Phaser.GameObjects.Container; visual: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse; layers: Record<keyof Appearance, Phaser.GameObjects.Image>; hand: Phaser.GameObjects.Text; rendered: string; target: Player; phase: number };
 export class PlazaScene extends Phaser.Scene {
   private avatars = new Map<string, Avatar>();
   private pending: Player[] = [];
@@ -147,12 +147,13 @@ export class PlazaScene extends Phaser.Scene {
         glasses: this.add.image(0, 0, player.color).setDisplaySize(73, 67).setVisible(false),
         hat: this.add.image(0, 0, player.color).setDisplaySize(73, 67).setVisible(false)
       };
-      const visual = this.add.container(0, -29, [base, layers.outfit, layers.glasses, layers.hat]);
+      const hand = this.add.text(30, -14, '👋', { fontFamily: 'Segoe UI Emoji, sans-serif', fontSize: '24px', padding: { y: 4 } }).setOrigin(0.3, 0.9).setVisible(false);
+      const visual = this.add.container(0, -29, [base, layers.outfit, layers.glasses, layers.hat, hand]);
       const label = this.add.text(0, 18, player.nickname, {
         fontFamily: 'Trebuchet MS, sans-serif', fontSize: '14px', fontStyle: 'bold', color: '#294a36', backgroundColor: '#fff9e5', padding: { x: 8, y: 4 }
       }).setOrigin(0.5, 0);
       const root = this.add.container(player.x, player.y, [shadow, visual, label]);
-      const avatar = { root, visual, base, layers, label, shadow, rendered: '', target: player, phase: this.avatars.size * 2.1 };
+      const avatar = { root, visual, base, layers, hand, label, shadow, rendered: '', target: player, phase: this.avatars.size * 2.1 };
       this.avatars.set(player.id, avatar);
       this.applyAppearance(avatar);
     }
@@ -175,17 +176,19 @@ export class PlazaScene extends Phaser.Scene {
     }
     avatar.rendered = key;
   }
-  showBubble(id: string, text: string) {
+  showBubble(id: string, text: string, emote = false) {
     if (!this.ready || !this.avatars.has(id)) return;
     this.removeBubble(id);
-    const label = this.add.text(0, 0, text.replace(/\s+/g, ' '), { fontFamily: 'Trebuchet MS, sans-serif', fontSize: '17px', color: '#294a36', wordWrap: { width: 225, useAdvancedWrap: true }, align: 'center', lineSpacing: 3 }).setOrigin(0.5, 1);
-    const w = Math.max(label.width + 24, 45), h = label.height + 21;
+    const label = this.add.text(0, 0, text.replace(/\s+/g, ' '), { fontFamily: 'Trebuchet MS, Segoe UI Emoji, sans-serif', fontSize: emote ? '30px' : '17px', color: '#294a36', wordWrap: { width: 225, useAdvancedWrap: true }, align: 'center', lineSpacing: 3, padding: emote ? { y: 4 } : undefined }).setOrigin(0.5, 1);
+    const w = Math.max(label.width + 24, 45), h = label.height + (emote ? 14 : 21);
     const panel = this.add.graphics().fillStyle(0xfffef5, 1).lineStyle(2, 0x729768, 0.75);
     panel.fillRoundedRect(-w / 2, -h + 8, w, h, 12).strokeRoundedRect(-w / 2, -h + 8, w, h, 12);
     panel.fillTriangle(-6, 8, 6, 8, 0, 16);
     const object = this.add.container(0, 0, [panel, label]).setDepth(3000);
-    this.bubbles.set(id, { object, expires: this.time.now + 6000 });
+    if (emote && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { object.setScale(0.4); this.tweens.add({ targets: object, scale: 1, duration: 260, ease: 'Back.Out' }); }
+    this.bubbles.set(id, { object, expires: this.time.now + (emote ? 3000 : 6000) });
   }
+  showEmote(id: string, emoji: string) { this.showBubble(id, emoji, true); }
   removeBubble(id: string) { this.bubbles.get(id)?.object.destroy(); this.bubbles.delete(id); }
   clearBubbles() { for (const id of this.bubbles.keys()) this.removeBubble(id); }
   update(time: number, delta: number) {
@@ -194,12 +197,18 @@ export class PlazaScene extends Phaser.Scene {
       const blend = 1 - Math.exp(-delta / 70);
       root.x += (target.x - root.x) * blend; root.y += (target.y - root.y) * blend;
       root.setDepth(root.y);
-      const hopping = target.seatId ? 0 : target.moving ? Math.abs(Math.sin(time / 105 + avatar.phase)) * 8 : Math.sin(time / 420 + avatar.phase) * 1.2;
-      visual.y = (target.seatId ? -58 : -29) - hopping;
+      const action = target.seatId || target.moving ? null : target.action;
+      const grounded = action === 'sit';
+      const hopping = target.seatId || grounded ? 0 : target.moving ? Math.abs(Math.sin(time / 105 + avatar.phase)) * 8
+        : action === 'dance' ? Math.abs(Math.sin(time / 160)) * 13 : Math.sin(time / 420 + avatar.phase) * 1.2;
+      visual.y = (target.seatId ? -58 : grounded ? -24 : -29) - hopping;
       avatar.label.y = target.seatId ? -8 : 18;
       avatar.shadow.y = target.seatId ? -16 : 1;
-      visual.setScale(!target.seatId && target.facing < 0 ? -1 : 1, target.seatId ? 0.9 : 1);
-      visual.setAngle(target.moving ? Math.sin(time / 105 + avatar.phase) * 3 : 0);
+      const facing = action === 'dance' ? (Math.floor(time / 480) % 2 ? -1 : 1) : target.facing;
+      // Sitting on the grass is a front-facing crouch; the cinema art shows the frog from behind.
+      visual.setScale(!target.seatId && facing < 0 ? -1 : 1, target.seatId ? 0.9 : grounded ? 0.84 : 1);
+      visual.setAngle(target.moving ? Math.sin(time / 105 + avatar.phase) * 3 : action === 'dance' ? Math.sin(time / 160) * 9 : action === 'wave' ? Math.sin(time / 110) * 6 : 0);
+      avatar.hand.setVisible(action === 'wave').setAngle(Math.sin(time / 110) * 28);
       if (id === this.selfId) {
         this.focusRing?.setVisible(true).setPosition(root.x, root.y + (target.seatId ? -16 : 1)).setDepth(root.y - 0.5);
         this.game.canvas.dataset.seatId = target.seatId ?? '';
