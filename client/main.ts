@@ -1,7 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import { COLORS, DEFAULT_APPEARANCE, EMOTES, GLASSES, HATS, OUTFITS, parseProfile, type Appearance, type ChatMessage, type ClientEvents, type MapId, type Player, type Profile, type ServerEvents, type WorldState } from '../shared/protocol';
 import type { Wallet } from '../shared/frogs';
-import { dataSvg, frogSvg } from './art';
+import { dataSvg, frogSvg, tadpoleSvg } from './art';
 import { createPlaza } from './scene';
 import { createTwitchScreen } from './twitch-screen';
 import { ArcadeUI } from './arcade';
@@ -9,7 +9,7 @@ import { FireflyUI } from './firefly';
 import { FishingUI } from './fishing';
 import { EmoteUI } from './emotes';
 import { MUD } from '../shared/mud';
-import { appearanceItem } from '../shared/shop';
+import { appearanceItem, PETS, type PetId } from '../shared/shop';
 import { ShopUI } from './shop';
 import { isNightInSaoPaulo } from './time';
 import './style.css';
@@ -135,10 +135,20 @@ const shop: ShopUI = new ShopUI(socket, {
   canOpen: (): boolean => joined && socket.connected && !inGame() && !appearanceDialog.open, changed: controls, toast,
   use: item => {
     if (item.kind === 'outfit' || item.kind === 'glasses' || item.kind === 'hat') wear({ ...(profile?.appearance ?? DEFAULT_APPEARANCE), [item.kind]: item.ref } as Appearance, () => { toast(`Ficou ótimo com ${item.name}!`); shop.render(); });
+    if (item.kind === 'pet') {
+      // Choosing the tadpole that is already out sends it home.
+      const next = selfPet() === item.ref ? null : item.ref as PetId;
+      socket.timeout(6000).emit('pet:set', next, (error, reply) => {
+        if (error || !reply?.ok) { toast(error ? 'Não conseguimos chamar o girino. Tente novamente.' : reply && !reply.ok ? reply.error : ''); return; }
+        const self = players.find(p => p.id === selfId); if (self) { self.pet = reply.data; scene.setPlayers(players); }
+        toast(reply.data ? `${item.name} está te seguindo!` : `${item.name} foi descansar na lagoa.`); shop.render();
+      });
+    }
   },
-  inUse: item => (item.kind === 'outfit' || item.kind === 'glasses' || item.kind === 'hat') && profile?.appearance[item.kind] === item.ref,
-  preview: () => ''
+  inUse: item => (item.kind === 'outfit' || item.kind === 'glasses' || item.kind === 'hat') ? profile?.appearance[item.kind] === item.ref : item.kind === 'pet' && selfPet() === item.ref,
+  preview: item => item.kind === 'pet' ? dataSvg(tadpoleSvg(PETS.find(p => p.id === item.ref)!.color)) : ''
 });
+const selfPet = () => players.find(p => p.id === selfId)?.pet ?? null;
 mudButton.after(shop.button);
 const dialogOpen = (): boolean => appearanceDialog.open || shop.active;
 try { const saved = parseProfile(JSON.parse(localStorage.getItem('frog-profile') || 'null')); if (saved) { el<HTMLInputElement>('nickname').value = saved.nickname; selectedColor = saved.color; selectedAppearance = saved.appearance; } } catch { /* Storage may be unavailable in private browsers. */ }

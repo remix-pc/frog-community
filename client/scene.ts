@@ -2,15 +2,15 @@ import Phaser from 'phaser';
 import { COLORS, GLASSES, HATS, OUTFITS, type Appearance, type MapId, type Player, type Point } from '../shared/protocol';
 import { inEllipse, isWalkable, LAMPS, POND, TREES, WORLD } from '../shared/world';
 import { MUD } from '../shared/mud';
-import { arcadeSvg, dataSvg, fireflyConsoleSvg, fishingDockSvg, shopStallSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampGlowSvg, lampSvg, nightOverlaySvg, outfitSvg, treeSvg } from './art';
+import { arcadeSvg, dataSvg, fireflyConsoleSvg, fishingDockSvg, shopStallSvg, tadpoleSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampGlowSvg, lampSvg, nightOverlaySvg, outfitSvg, treeSvg } from './art';
 import { ARCADE } from '../shared/arcade';
 import { FIREFLY } from '../shared/firefly';
 import { FISHING } from '../shared/fishing';
-import { SHOP } from '../shared/shop';
+import { PETS, SHOP } from '../shared/shop';
 import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES, PORTALS } from '../shared/cinema';
 import { cinemaChairSvg, cinemaGroundSvg, cinemaScreenSvg, seatedCapSvg, seatedFrogSvg, seatedGlassesSvg, seatedOutfitSvg } from './cinema-art';
 
-type Avatar = { root: Phaser.GameObjects.Container; visual: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse; layers: Record<keyof Appearance, Phaser.GameObjects.Image>; hand: Phaser.GameObjects.Text; rendered: string; target: Player; phase: number };
+type Avatar = { root: Phaser.GameObjects.Container; visual: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse; layers: Record<keyof Appearance, Phaser.GameObjects.Image>; hand: Phaser.GameObjects.Text; pet?: Phaser.GameObjects.Image; rendered: string; target: Player; phase: number };
 export class PlazaScene extends Phaser.Scene {
   private avatars = new Map<string, Avatar>();
   private pending: Player[] = [];
@@ -49,6 +49,7 @@ export class PlazaScene extends Phaser.Scene {
     this.load.svg('ground', dataSvg(groundSvg()));
     this.load.svg('tree', dataSvg(treeSvg()));
     COLORS.forEach(c => this.load.svg(c.hex, dataSvg(frogSvg(c.hex))));
+    PETS.forEach(p => this.load.svg(`pet:${p.id}`, dataSvg(tadpoleSvg(p.color))));
     OUTFITS.forEach(item => { if (item.id) this.load.svg(`outfit:${item.id}`, dataSvg(outfitSvg(item.id))); });
     GLASSES.forEach(item => { if (item.id) this.load.svg(`glasses:${item.id}`, dataSvg(glassesSvg(item.id))); });
     HATS.forEach(item => { if (item.id) this.load.svg(`hat:${item.id}`, dataSvg(hatSvg(item.id))); });
@@ -185,7 +186,7 @@ export class PlazaScene extends Phaser.Scene {
     this.pending = players;
     if (!this.ready) return;
     const ids = new Set(players.map(p => p.id));
-    for (const [id, avatar] of this.avatars) if (!ids.has(id)) { avatar.root.destroy(); this.avatars.delete(id); this.removeBubble(id); }
+    for (const [id, avatar] of this.avatars) if (!ids.has(id)) { avatar.root.destroy(); avatar.pet?.destroy(); this.avatars.delete(id); this.removeBubble(id); }
     for (const player of players) {
       const existing = this.avatars.get(player.id);
       if (existing) { existing.target = player; this.applyAppearance(existing); continue; }
@@ -258,6 +259,7 @@ export class PlazaScene extends Phaser.Scene {
       visual.setScale(!target.seatId && facing < 0 ? -1 : 1, target.seatId ? 0.9 : grounded ? 0.84 : 1);
       visual.setAngle(target.moving ? Math.sin(time / 105 + avatar.phase) * 3 : action === 'dance' ? Math.sin(time / 160) * 9 : action === 'wave' ? Math.sin(time / 110) * 6 : 0);
       avatar.hand.setVisible(action === 'wave').setAngle(Math.sin(time / 110) * 28);
+      this.updatePet(avatar, time, delta);
       if (id === this.selfId) {
         this.focusRing?.setVisible(true).setPosition(root.x, root.y + (target.seatId ? -16 : 1)).setDepth(root.y - 0.5);
         this.game.canvas.dataset.seatId = target.seatId ?? '';
@@ -271,6 +273,21 @@ export class PlazaScene extends Phaser.Scene {
         }
       }
     }
+  }
+  // The tadpole trails behind its frog and wiggles; it waits beside the chair while the frog sits.
+  private updatePet(avatar: Avatar, time: number, delta: number) {
+    const { target, root } = avatar;
+    if (!target.pet) { avatar.pet?.destroy(); avatar.pet = undefined; return; }
+    const behind = { x: root.x - target.facing * 40, y: root.y + 6 };
+    if (!avatar.pet) avatar.pet = this.add.image(behind.x, behind.y, `pet:${target.pet}`).setOrigin(0.5, 0.85).setDisplaySize(42, 28);
+    const pet = avatar.pet;
+    if (pet.texture.key !== `pet:${target.pet}`) pet.setTexture(`pet:${target.pet}`).setDisplaySize(42, 28);
+    const blend = 1 - Math.exp(-delta / 260);
+    pet.x += (behind.x - pet.x) * blend; pet.y += (behind.y - pet.y) * blend;
+    const swimming = Math.hypot(behind.x - pet.x, behind.y - pet.y) > 4;
+    pet.setFlipX(behind.x - pet.x > 1 || (!swimming && target.facing > 0));
+    pet.setAngle(Math.sin(time / (swimming ? 70 : 260) + avatar.phase) * (swimming ? 9 : 4));
+    pet.setDepth(pet.y);
   }
 }
 export function createPlaza(parent: HTMLElement) {

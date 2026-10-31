@@ -14,7 +14,7 @@ import { FireflyRound } from './firefly.js';
 import { FrogStore } from './frog-store.js';
 import { FishingRound } from './fishing.js';
 import { FISHING } from '../shared/fishing.js';
-import { canWear, shopItem, wearableOnly } from '../shared/shop.js';
+import { canWear, ownsPet, parsePet, PETS, shopItem, wearableOnly } from '../shared/shop.js';
 import { fliesForScore, walletOf } from '../shared/frogs.js';
 
 export function createGameServer(options: { scorePath?: string; frogPath?: string; arcadeNow?: () => number } = {}) {
@@ -99,7 +99,9 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       if (players.size >= 20) return reply({ ok: false, error: 'A praça está cheia! Tente novamente em instantes.' });
       if ([...players.values()].some(p => p.nickname.toLocaleLowerCase('pt-BR') === profile.nickname.toLocaleLowerCase('pt-BR'))) return reply({ ok: false, error: 'Esse apelido já está no brejo. Escolha outro.' });
       const index = players.size;
-      const player: Player = { ...profile, appearance: wearableOnly(profile.appearance, frogs.inventory(profile.nickname)), id: socket.id, x: SPAWN.x + (index % 5) * 28 - 56, y: SPAWN.y + Math.floor(index / 5) * 24, moving: false, facing: 1, mapId: 'plaza', seatId: null, action: null };
+      const saved = frogs.peek(profile.nickname), inventory = saved?.inventory ?? [];
+      const pet = PETS.find(p => p.id === saved?.pet && ownsPet(p.id, inventory))?.id ?? null;
+      const player: Player = { ...profile, appearance: wearableOnly(profile.appearance, inventory), pet, id: socket.id, x: SPAWN.x + (index % 5) * 28 - 56, y: SPAWN.y + Math.floor(index / 5) * 24, moving: false, facing: 1, mapId: 'plaza', seatId: null, action: null };
       players.set(socket.id, player);
       void socket.join('plaza');
       reply({ ok: true, data: { selfId: socket.id, state: snapshot('plaza') } });
@@ -133,6 +135,18 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
         const wallet = walletOf(result.record);
         reply({ ok: true, data: wallet });
         if (players.get(socket.id) === player) socket.emit('wallet:state', wallet);
+      });
+    });
+    socket.on('pet:set', (input, reply) => {
+      if (typeof reply !== 'function') return;
+      const player = players.get(socket.id), pet = parsePet(input);
+      if (!player) return reply({ ok: false, error: 'Entre na praça para chamar seu girino.' });
+      if (pet === undefined) return reply({ ok: false, error: 'Esse girino não existe.' });
+      void frogs.update(player.nickname, record => ownsPet(pet, record.inventory) ? { ...record, pet } : 'Adote esse girino no Mercadinho do Brejo primeiro.').then(result => {
+        if (!result.ok) return reply(result);
+        // Positions snapshots carry the pet to everyone on the map.
+        if (players.get(socket.id) === player) player.pet = pet;
+        reply({ ok: true, data: pet });
       });
     });
     socket.on('player:move', destination => {

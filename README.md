@@ -65,6 +65,8 @@ Esses dados ficam em `data/frogs.json` (ou no caminho de `FROG_DATA_PATH`), com 
 
 A barraca listrada no gramado sul da praça vende peças novas com moscas: macacão, camisa florida, óculos de estrela, chapéu de vitória-régia, gorro e coroa de flores. Chegue perto e escolha **Ver produtos**, ou use o botão 🛒 no cartão do seu sapo. Depois de comprar, **Vestir** aplica a peça na hora, e ela passa a aparecer no **Personalizar sapo**. As peças da tela de entrada continuam grátis; peças pagas só podem ser usadas por quem as comprou, e o servidor as remove ao entrar com um apelido que não as possui.
 
+Na seção **Girinos** do mercadinho você adota um girino de estimação (verde, azul, rosa, roxo ou o raro dourado). **Levar junto** faz ele nadar atrás do seu sapo, visível para todos; **Guardar** manda ele descansar. O girino escolhido fica salvo com o apelido e volta com você na próxima visita.
+
 ## Dia e noite na praça
 
 A praça segue o horário de São Paulo (`America/Sao_Paulo`): dia das **06h às 17h59**, noite das **18h às 05h59**. À noite, o cenário escurece suavemente e seis luminárias iluminam os caminhos. A aparência é atualizada automaticamente com a página aberta e ao voltar para a aba. É necessário que o relógio do dispositivo esteja correto.

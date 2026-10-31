@@ -34,7 +34,12 @@ export class FrogStore {
   }
   /** Committed inventory, read synchronously. Purchases only add items, so a pending write can only make it shorter. */
   inventory(nickname: string): string[] {
-    return this.available ? [...this.records.get(nicknameKey(nickname))?.inventory ?? []] : [];
+    return this.peek(nickname)?.inventory ?? [];
+  }
+  /** Committed record, read synchronously, or undefined when absent or unavailable. */
+  peek(nickname: string): FrogRecord | undefined {
+    const record = this.available ? this.records.get(nicknameKey(nickname)) : undefined;
+    return record && copy(record);
   }
   /** Applies several changes atomically. `change` receives copies and returns the records to save, or an error message. */
   transaction(nicknames: string[], change: (records: FrogRecord[]) => FrogRecord[] | string): Promise<{ ok: true; records: FrogRecord[] } | { ok: false; error: string }> {

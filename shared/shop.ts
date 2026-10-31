@@ -9,9 +9,22 @@ export type ShopItem = { id: string; kind: ShopKind; ref: string; name: string; 
 const wearables = (kind: keyof Appearance, options: readonly { id: string | null; name: string; price: number }[]): ShopItem[] =>
   options.filter(option => option.id && option.price > 0).map(option => ({ id: `${kind}-${option.id}`, kind, ref: option.id!, name: option.name, price: option.price }));
 
+// Tadpoles follow their frog around, like a little pet.
+export const PETS = [
+  { id: 'verde', name: 'Girino Verde', color: '#6f9a52', price: 40 },
+  { id: 'azul', name: 'Girino Azul', color: '#5d9ec4', price: 40 },
+  { id: 'rosa', name: 'Girino Rosa', color: '#e08fa6', price: 50 },
+  { id: 'roxo', name: 'Girino Roxo', color: '#9a7cc4', price: 50 },
+  { id: 'dourado', name: 'Girino Dourado', color: '#e3b84a', price: 120 },
+] as const;
+export type PetId = (typeof PETS)[number]['id'];
+export const parsePet = (value: unknown): PetId | null | undefined => value === null ? null : PETS.find(pet => pet.id === value)?.id;
+
 export const SHOP_ITEMS: ShopItem[] = [
   ...wearables('outfit', OUTFITS), ...wearables('glasses', GLASSES), ...wearables('hat', HATS),
+  ...PETS.map(pet => ({ id: `pet-${pet.id}`, kind: 'pet' as const, ref: pet.id, name: pet.name, price: pet.price })),
 ];
+export const ownsPet = (pet: string | null, inventory: readonly string[]) => !pet || inventory.includes(`pet-${pet}`);
 export const shopItem = (id: unknown) => SHOP_ITEMS.find(item => item.id === id);
 export const appearanceItem = (kind: keyof Appearance, ref: string | null) => ref ? SHOP_ITEMS.find(item => item.kind === kind && item.ref === ref) : undefined;
 

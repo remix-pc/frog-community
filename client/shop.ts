@@ -112,8 +112,9 @@ export class ShopUI {
     const price = document.createElement('span'); price.className = 'shop-price'; price.textContent = owned ? 'Já é seu' : `🪰 ${item.price}`;
     const button = document.createElement('button'); button.type = 'button';
     if (owned) {
-      button.textContent = inUse ? 'Em uso' : isWearable(item.kind) ? 'Vestir' : item.kind === 'pet' ? 'Levar junto' : 'Na sua toca';
-      button.disabled = inUse || item.kind === 'furniture';
+      const pet = item.kind === 'pet';
+      button.textContent = pet ? (inUse ? 'Guardar' : 'Levar junto') : inUse ? 'Em uso' : isWearable(item.kind) ? 'Vestir' : 'Na sua toca';
+      button.disabled = (inUse && !pet) || item.kind === 'furniture';
       button.setAttribute('aria-label', `${button.textContent}: ${item.name}`);
       button.onclick = () => { this.host.use(item); };
     } else {

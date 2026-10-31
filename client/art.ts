@@ -171,3 +171,10 @@ export function shopStallSvg(): string {
     <g stroke="#294737" stroke-width="2"><circle cx="40" cy="84" r="9" fill="#79ad5e"/><path d="M58 76h22l-3 14H61Z" fill="#5f86b8"/><path d="M92 84q7-12 16 0Z" fill="#d76f6a"/><circle cx="118" cy="82" r="6" fill="#f6dc6e"/></g>
     <text x="75" y="122" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-size="9" fill="#5a442c">&#129712; MOSCAS AQUI</text>`);
 }
+export function tadpoleSvg(color: string): string {
+  return svg(60, 40, `<path d="M26 20Q40 6 56 14Q48 20 56 26Q40 34 26 20Z" fill="${color}" opacity=".75" stroke="#294737" stroke-width="2" stroke-linejoin="round"/>
+    <ellipse cx="18" cy="20" rx="14" ry="12" fill="${color}" stroke="#294737" stroke-width="2.5"/>
+    <ellipse cx="18" cy="25" rx="8" ry="4" fill="#fffbea" opacity=".35"/>
+    <circle cx="12" cy="16" r="4" fill="#fffbea"/><circle cx="11" cy="16" r="2.2" fill="#233d31"/><circle cx="10.4" cy="15" r=".8" fill="#fff"/>
+    <path d="M8 23q3 2 6 0" fill="none" stroke="#294737" stroke-width="1.5" stroke-linecap="round"/>`);
+}

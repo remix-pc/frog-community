@@ -3,6 +3,7 @@ import type { FireflyHit, FireflyState } from './firefly.js';
 import type { MudThrow } from './mud.js';
 import type { Wallet } from './frogs.js';
 import type { FishingAction, FishingState } from './fishing.js';
+import type { PetId } from './shop.js';
 export const COLORS = [
   { name: 'Folha', hex: '#80b85c' }, { name: 'Menta', hex: '#65b79b' },
   { name: 'Lago', hex: '#66b6cd' }, { name: 'Lavanda', hex: '#aa91c9' },
@@ -52,7 +53,7 @@ export const WAVE_DURATION = 2500;
 export type Point = { x: number; y: number };
 export type MapId = 'plaza' | 'cinema';
 export type Profile = { nickname: string; color: string; appearance: Appearance };
-export type Player = Profile & Point & { id: string; moving: boolean; facing: number; mapId: MapId; seatId: string | null; action: Action | null };
+export type Player = Profile & Point & { id: string; moving: boolean; facing: number; mapId: MapId; seatId: string | null; action: Action | null; pet: PetId | null };
 export type ChatMessage = { id: string; playerId: string; nickname: string; color: string; appearance: Appearance; text: string; sentAt: number; mapId: MapId };
 export type WorldState = { mapId: MapId; players: Player[]; messages: ChatMessage[] };
 export type Reply<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
@@ -75,6 +76,7 @@ export interface ClientEvents {
   'player:action': (action: Action | null) => void;
   'mud:throw': (target: Point) => void;
   'shop:buy': (itemId: string, reply: (result: Reply<Wallet>) => void) => void;
+  'pet:set': (pet: PetId | null, reply: (result: Reply<PetId | null>) => void) => void;
   'chat:send': (text: string, reply: (result: Reply) => void) => void;
   'player:leave': () => void;
 }
