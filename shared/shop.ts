@@ -1,4 +1,5 @@
 import { GLASSES, HATS, OUTFITS, type Appearance } from './protocol.js';
+import { FURNITURE } from './toca.js';
 
 // The Mercadinho do Brejo stall, on the south lawn.
 export const SHOP = { x: 660, y: 700, interaction: { x: 660, y: 750 }, enterRadius: 70, exitRadius: 115 } as const;
@@ -23,6 +24,7 @@ export const parsePet = (value: unknown): PetId | null | undefined => value === 
 export const SHOP_ITEMS: ShopItem[] = [
   ...wearables('outfit', OUTFITS), ...wearables('glasses', GLASSES), ...wearables('hat', HATS),
   ...PETS.map(pet => ({ id: `pet-${pet.id}`, kind: 'pet' as const, ref: pet.id, name: pet.name, price: pet.price })),
+  ...FURNITURE.map(piece => ({ id: `furniture-${piece.id}`, kind: 'furniture' as const, ref: piece.id, name: piece.name, price: piece.price })),
 ];
 export const ownsPet = (pet: string | null, inventory: readonly string[]) => !pet || inventory.includes(`pet-${pet}`);
 export const shopItem = (id: unknown) => SHOP_ITEMS.find(item => item.id === id);

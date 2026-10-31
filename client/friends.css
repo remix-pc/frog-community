@@ -1,0 +1,39 @@
+.friends-panel ul { list-style: none; padding: 0; margin: 0; }
+.game-chat .friends-panel { height: 154px; overflow: auto; padding: 8px 15px; }
+.friend-row { display: flex; align-items: center; gap: 7px; padding: 8px 0; border-bottom: 1px solid #e9edde; }
+.friend-row > i { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: #c9cdbd; }
+.friend-row > i.online { background: #7eaa67; box-shadow: 0 0 0 3px #7eaa6722; }
+.friend-row > div { flex: 1; min-width: 0; }
+.friend-row strong { display: block; font-size: 12px; overflow-wrap: anywhere; }
+.friend-row small { display: block; font-size: 9px; color: #8c967e; margin-top: 2px; }
+.friend-row .icon-button { width: 25px; height: 25px; font-size: 12px; font-family: 'Segoe UI Emoji', sans-serif; }
+.friends-empty { font-size: 10px; line-height: 1.7; color: #8c967e; padding: 8px 0; }
+.add-friend { font-size: 15px; font-weight: bold; margin-right: 4px; }
+
+.friend-request {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 110px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 2px solid #d68185;
+  border-radius: 14px;
+  background: #fffbea;
+  box-shadow: 0 10px 30px #294b3930;
+}
+.friend-request p { margin: 0; font: 15px Georgia, serif; }
+.friend-request button { padding: 7px 11px; border: 1px solid #c9d7b6; border-radius: 9px; background: #e8f0db; font-size: 11px; font-weight: bold; }
+.friend-request button[data-accept] { border-color: #b86a6e; background: #d68185; color: #fffbea; margin-right: 5px; }
+
+@media (min-width: 1600px) { .game-chat .friends-panel { height: 190px; } }
+@media (max-height: 760px) { .game-chat .friends-panel { height: 120px; } }
+
+/* Three tabs and a row of self-card buttons share little room. */
+.game-chat .tab { white-space: nowrap; gap: 4px; padding: 0 2px; }
+.world-panel > .self-card { gap: 6px; }
+.world-panel > .self-card > div { min-width: 92px; }
+.world-panel > .self-card #self-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

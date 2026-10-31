@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
-import { COLORS, GLASSES, HATS, OUTFITS, type Appearance, type MapId, type Player, type Point } from '../shared/protocol';
+import { COLORS, GLASSES, HATS, mapKind, OUTFITS, type Appearance, type MapId, type Player, type Point } from '../shared/protocol';
+import type { Furniture } from '../shared/frogs';
+import { FURNITURE, onTocaFloor } from '../shared/toca';
 import { inEllipse, isWalkable, LAMPS, POND, TREES, WORLD } from '../shared/world';
 import { MUD } from '../shared/mud';
-import { arcadeSvg, dataSvg, fireflyConsoleSvg, fishingDockSvg, shopStallSvg, tadpoleSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampGlowSvg, lampSvg, nightOverlaySvg, outfitSvg, treeSvg } from './art';
+import { arcadeSvg, dataSvg, fireflyConsoleSvg, fishingDockSvg, furnitureSvg, shopStallSvg, tadpoleSvg, tocaGroundSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampGlowSvg, lampSvg, nightOverlaySvg, outfitSvg, treeSvg } from './art';
 import { ARCADE } from '../shared/arcade';
 import { FIREFLY } from '../shared/firefly';
 import { FISHING } from '../shared/fishing';
 import { PETS, SHOP } from '../shared/shop';
-import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES, PORTALS } from '../shared/cinema';
+import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES, portalOf } from '../shared/cinema';
 import { cinemaChairSvg, cinemaGroundSvg, cinemaScreenSvg, seatedCapSvg, seatedFrogSvg, seatedGlassesSvg, seatedOutfitSvg } from './cinema-art';
 
 type Avatar = { root: Phaser.GameObjects.Container; visual: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse; layers: Record<keyof Appearance, Phaser.GameObjects.Image>; hand: Phaser.GameObjects.Text; pet?: Phaser.GameObjects.Image; rendered: string; target: Player; phase: number };
@@ -28,7 +30,12 @@ export class PlazaScene extends Phaser.Scene {
   onSit: (seatId: string) => void = () => {};
   onInvalid: () => void = () => {};
   onThrow: (point: Point) => void = () => {};
+  onPlaceFurniture: (point: Point) => void = () => {};
+  onRemoveFurniture: (itemId: string) => void = () => {};
   private aiming = false;
+  private decorating = false;
+  private layout: Furniture[] = [];
+  private furniture: Phaser.GameObjects.Image[] = [];
   constructor() { super('plaza'); }
   preload() {
     this.load.svg('cinema-ground', dataSvg(cinemaGroundSvg()));
@@ -43,6 +50,8 @@ export class PlazaScene extends Phaser.Scene {
     this.load.svg('firefly-console', dataSvg(fireflyConsoleSvg()));
     this.load.svg('fishing-dock', dataSvg(fishingDockSvg()));
     this.load.svg('shop-stall', dataSvg(shopStallSvg()));
+    this.load.svg('toca-ground', dataSvg(tocaGroundSvg()));
+    FURNITURE.forEach(f => this.load.svg(`furniture:${f.id}`, dataSvg(furnitureSvg(f.id))));
     this.load.svg('lamp', dataSvg(lampSvg()));
     this.load.svg('lamp-glow', dataSvg(lampGlowSvg()));
     this.load.svg('night-overlay', dataSvg(nightOverlaySvg()));
@@ -55,10 +64,12 @@ export class PlazaScene extends Phaser.Scene {
     HATS.forEach(item => { if (item.id) this.load.svg(`hat:${item.id}`, dataSvg(hatSvg(item.id))); });
   }
   private drawMap() {
-    const cinema = this.mapId === 'cinema';
-    const lamps = cinema ? CINEMA_LAMPS : LAMPS, trees = cinema ? CINEMA_TREES : TREES;
-    this.add.image(0, 0, cinema ? 'cinema-ground' : 'ground').setOrigin(0);
-    if (!cinema) {
+    const kind = mapKind(this.mapId), cinema = kind === 'cinema';
+    const lamps = cinema ? CINEMA_LAMPS : kind === 'toca' ? [] : LAMPS, trees = cinema ? CINEMA_TREES : kind === 'toca' ? [] : TREES;
+    this.add.image(0, 0, cinema ? 'cinema-ground' : kind === 'toca' ? 'toca-ground' : 'ground').setOrigin(0);
+    this.furniture = [];
+    if (kind === 'toca') this.setFurniture(this.layout);
+    else if (!cinema) {
       this.add.graphics().lineStyle(100, 0xe2d6a8).lineBetween(490, 0, 490, 167);
       this.add.image(ARCADE.x, ARCADE.y + 12, 'arcade').setOrigin(0.5, 1).setDepth(ARCADE.y);
       this.add.image(FIREFLY.x, FIREFLY.y + 6, 'firefly-console').setOrigin(0.5, 1).setDepth(FIREFLY.y);
@@ -93,8 +104,14 @@ export class PlazaScene extends Phaser.Scene {
       if (!this.enabled || pointer.rightButtonDown()) return;
       const clicked = { x: pointer.worldX, y: pointer.worldY };
       if (this.aiming) { this.onThrow(clicked); return; }
+      if (this.decorating && mapKind(this.mapId) === 'toca') {
+        const placed = [...this.layout].reverse().find(f => Math.abs(clicked.x - f.x) <= 45 && clicked.y >= f.y - 80 && clicked.y <= f.y + 10);
+        if (placed) this.onRemoveFurniture(placed.itemId);
+        else if (onTocaFloor(clicked)) this.onPlaceFurniture(clicked);
+        return;
+      }
       // The cabinet is an obstacle. Clicking its art should lead to the playable side.
-      const portal = PORTALS[this.mapId];
+      const portal = portalOf(this.mapId);
       const portalClicked = Math.abs(clicked.x - portal.point.x) <= 90 && Math.abs(clicked.y - portal.point.y) <= 28;
       if (this.mapId === 'cinema' && !portalClicked) {
         const seat = CINEMA_SEATS.find(s => Math.abs(clicked.x - s.x) <= 38 && clicked.y >= s.y - 42 && clicked.y <= s.y + 28);
@@ -130,6 +147,18 @@ export class PlazaScene extends Phaser.Scene {
     this.avatars.clear();
     this.children.removeAll(true);
     this.drawMap();
+  }
+  setFurniture(layout: Furniture[]) {
+    this.layout = layout;
+    if (!this.ready || mapKind(this.mapId) !== 'toca') return;
+    this.furniture.forEach(image => image.destroy());
+    // Rugs lie flat under everyone; other pieces sort by their base like the frogs.
+    this.furniture = layout.map(f => this.add.image(f.x, f.y, `furniture:${f.itemId}`).setOrigin(0.5, f.itemId === 'rug' ? 0.6 : 1).setDepth(f.itemId === 'rug' ? 1 : f.y));
+  }
+  setDecorating(decorating: boolean) {
+    this.decorating = decorating;
+    this.game.canvas.style.cursor = decorating ? 'copy' : '';
+    this.game.canvas.dataset.decorating = String(decorating);
   }
   setAiming(aiming: boolean) {
     this.aiming = aiming;

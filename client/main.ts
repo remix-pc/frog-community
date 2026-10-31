@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { COLORS, DEFAULT_APPEARANCE, EMOTES, GLASSES, HATS, OUTFITS, parseProfile, type Appearance, type ChatMessage, type ClientEvents, type MapId, type Player, type Profile, type ServerEvents, type WorldState } from '../shared/protocol';
+import { COLORS, DEFAULT_APPEARANCE, EMOTES, GLASSES, HATS, mapKind, OUTFITS, parseProfile, type Appearance, type ChatMessage, type ClientEvents, type MapId, type Player, type Profile, type ServerEvents, type WorldState } from '../shared/protocol';
 import type { Wallet } from '../shared/frogs';
 import { dataSvg, frogSvg, tadpoleSvg } from './art';
 import { createPlaza } from './scene';
@@ -11,6 +11,8 @@ import { EmoteUI } from './emotes';
 import { MUD } from '../shared/mud';
 import { appearanceItem, PETS, type PetId } from '../shared/shop';
 import { ShopUI } from './shop';
+import { FriendsUI } from './friends';
+import { TocaUI } from './toca';
 import { isNightInSaoPaulo } from './time';
 import './style.css';
 import './game-chat.css';
@@ -41,10 +43,11 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div id="toast" class="toast" role="status" hidden></div>
       <div class="world-signature">DEVAGAR TAMBÉM É UM CAMINHO.</div>
     <aside id="game-chat" class="sidebar game-chat" aria-label="Chat dentro da praça">
-      <div class="chat-toolbar"><div class="tabs" role="tablist" aria-label="Painéis da comunidade"><button id="chat-tab" class="tab active" role="tab" aria-selected="true" aria-controls="chat-panel">${icons.chat}Conversa</button><button id="people-tab" class="tab" role="tab" aria-selected="false" aria-controls="people-panel">${icons.users}Na praça <span id="people-count">0</span></button></div><button id="toggle-chat" class="icon-button" aria-label="Recolher histórico" title="Recolher histórico" aria-expanded="true" aria-controls="chat-content">−</button></div>
+      <div class="chat-toolbar"><div class="tabs" role="tablist" aria-label="Painéis da comunidade"><button id="chat-tab" class="tab active" role="tab" aria-selected="true" aria-controls="chat-panel">${icons.chat}Conversa</button><button id="people-tab" class="tab" role="tab" aria-selected="false" aria-controls="people-panel">${icons.users}Na praça <span id="people-count">0</span></button><button id="friends-tab" class="tab" role="tab" aria-selected="false" aria-controls="friends-panel">♥ Amigos <span id="friends-count">0</span></button></div><button id="toggle-chat" class="icon-button" aria-label="Recolher histórico" title="Recolher histórico" aria-expanded="true" aria-controls="chat-content">−</button></div>
       <div id="chat-content">
       <section id="chat-panel" class="chat-panel" role="tabpanel" aria-labelledby="chat-tab"><div id="messages" class="messages" role="log" aria-live="polite" aria-label="Mensagens públicas"></div></section>
       <section id="people-panel" class="people-panel" role="tabpanel" aria-labelledby="people-tab" hidden><p class="people-hint">Gente boa dividindo o mesmo cantinho.<br/>Silencie alguém para ocultar suas mensagens.</p><ul id="people-list"></ul></section>
+      <section id="friends-panel" class="friends-panel" role="tabpanel" aria-labelledby="friends-tab" hidden><ul id="friends-list"></ul></section>
       </div>
       <div class="composer-wrap"><form id="chat-form"><label class="sr-only" for="message-input">Mensagem para a praça</label><textarea id="message-input" rows="1" maxlength="200" placeholder="Fale com os sapos da praça…" disabled></textarea><div class="composer-bottom"><span id="message-count">0 / 200</span><button id="send-button" type="submit" aria-label="Enviar mensagem" disabled>${icons.arrow}</button></div></form><p class="chat-hint">${icons.chat} Sua mensagem aparece em um balão no seu sapo.</p></div>
     </aside>
@@ -151,6 +154,11 @@ const shop: ShopUI = new ShopUI(socket, {
 const selfPet = () => players.find(p => p.id === selfId)?.pet ?? null;
 mudButton.after(shop.button);
 const dialogOpen = (): boolean => appearanceDialog.open || shop.active;
+const friends = new FriendsUI(socket, { toast, ready: () => joined && socket.connected }, el('friends-list'), el('friends-count'));
+friends.onChange = () => renderPeople();
+const toca = new TocaUI(socket, scene, { toast, ready: () => joined && socket.connected && !inGame() && !dialogOpen(), wallet: () => wallet, nickname: () => profile?.nickname ?? null, changed: () => controls() });
+shop.button.after(toca.homeButton, toca.decorateButton);
+let place = placeOf({ mapId: 'plaza', players: [], messages: [] });
 try { const saved = parseProfile(JSON.parse(localStorage.getItem('frog-profile') || 'null')); if (saved) { el<HTMLInputElement>('nickname').value = saved.nickname; selectedColor = saved.color; selectedAppearance = saved.appearance; } } catch { /* Storage may be unavailable in private browsers. */ }
 const appearanceGroups = [
   { key: 'outfit', title: 'Roupas', options: OUTFITS },
@@ -266,6 +274,7 @@ function controls() {
   emotes.setEnabled(ready && !inGame() && !dialogOpen());
   mudButton.disabled = !ready || inGame() || dialogOpen();
   shop.setEnabled(ready && !inGame() && !appearanceDialog.open);
+  toca.refresh();
   if (mudButton.disabled && aiming) setAiming(false);
   if (!joined) wallet = { available: false, flies: 0, inventory: [] };
   renderWallet();
@@ -301,46 +310,64 @@ function renderPeople() {
     const row = document.createElement('li'), avatar = document.createElement('img'), name = document.createElement('span');
     avatar.src = dataSvg(frogSvg(player.color, player.appearance)); avatar.alt = ''; name.textContent = player.nickname; row.append(avatar, name);
     if (player.id !== selfId) {
+      row.append(friends.addButton(player));
       const button = document.createElement('button'); button.className = 'icon-button mute-button'; button.innerHTML = icons.soundOff; button.setAttribute('aria-label', `${muted.has(player.id) ? 'Ouvir' : 'Silenciar'} ${player.nickname}`); button.title = muted.has(player.id) ? 'Voltar a ouvir' : 'Silenciar'; button.setAttribute('aria-pressed', String(muted.has(player.id)));
       button.onclick = () => { if (muted.has(player.id)) muted.delete(player.id); else { muted.add(player.id); scene.removeBubble(player.id); } renderMessages(); renderPeople(); }; row.append(button);
     }
     list.append(row);
   }
 }
+// Every label that changes with the map, in one place.
+function placeOf(state: WorldState) {
+  const kind = mapKind(state.mapId);
+  if (kind === 'cinema') return { kind, name: 'Cinema do Brejo', at: 'no cinema', to: 'o cinema', tab: 'No cinema ', chat: 'Converse com os sapos do cinema…' };
+  if (kind === 'toca') {
+    const owner = state.toca?.owner ?? '', own = !!profile && owner === profile.nickname;
+    return { kind, name: own ? 'Sua toca' : `Toca de ${owner}`, at: own ? 'na sua toca' : `na toca de ${owner}`, to: 'a toca', tab: 'Na toca ', chat: 'Converse com quem está na toca…' };
+  }
+  return { kind, name: 'Praça do Brejo', at: 'na praça', to: 'a praça', tab: 'Na praça ', chat: 'Fale com os sapos da praça…' };
+}
 function applyWorld(state: WorldState) {
   currentMap = state.mapId;
   players = state.players; messages = state.messages;
+  scene.setFurniture(state.toca?.furniture ?? []);
   scene.setMap(currentMap); scene.clearBubbles(); scene.setPlayers(players);
   twitchScreen.setMap(currentMap);
   arcade.reset(); firefly.reset(); fishing.reset(); shop.reset();
-  const cinema = currentMap === 'cinema', name = cinema ? 'Cinema do Brejo' : 'Praça do Brejo';
-  const place = cinema ? 'no cinema' : 'na praça';
+  toca.enterMap(currentMap, state.toca?.furniture ?? []);
+  place = placeOf(state);
+  const cinema = place.kind === 'cinema', name = place.name;
   const panel = document.querySelector<HTMLElement>('.world-panel')!;
-  panel.dataset.mapId = currentMap;
+  panel.dataset.mapId = currentMap; panel.dataset.mapKind = place.kind;
   panel.setAttribute('aria-label', `${name}: clique no chão para andar${cinema ? ' ou em uma cadeira para sentar' : ''}`);
   document.querySelector('.location-card h1')!.textContent = name;
+  document.querySelector('.location-card small')!.textContent = place.kind === 'toca' ? 'UM CANTINHO SÓ SEU' : 'SEU PONTO DE ENCONTRO';
   document.querySelector('.live-dot')!.setAttribute('title', `${name} online`);
   // Preserve the count element and its identity when changing the tab label.
   const peopleLabel = [...el('people-tab').childNodes].find(node => node.nodeType === Node.TEXT_NODE);
-  if (peopleLabel) peopleLabel.textContent = cinema ? 'No cinema ' : 'Na praça ';
-  document.querySelector('label[for="message-input"]')!.textContent = cinema ? 'Mensagem para o cinema' : 'Mensagem para a praça';
-  el<HTMLTextAreaElement>('message-input').placeholder = cinema ? 'Converse com os sapos do cinema…' : 'Fale com os sapos da praça…';
-  el('game-chat').setAttribute('aria-label', cinema ? 'Chat dentro do cinema' : 'Chat dentro da praça');
-  el('self-detail').textContent = `De boa ${place}`;
-  el('leave-button').setAttribute('aria-label', cinema ? 'Sair do cinema' : 'Sair da praça');
-  el('leave-button').title = cinema ? 'Sair do cinema' : 'Sair da praça';
+  if (peopleLabel) peopleLabel.textContent = place.tab;
+  document.querySelector('label[for="message-input"]')!.textContent = `Mensagem para ${place.to}`;
+  el<HTMLTextAreaElement>('message-input').placeholder = place.chat;
+  el('game-chat').setAttribute('aria-label', `Chat ${place.kind === 'plaza' ? 'dentro da praça' : place.kind === 'cinema' ? 'dentro do cinema' : 'dentro da toca'}`);
+  el('self-detail').textContent = `De boa ${place.at}`;
+  el('leave-button').setAttribute('aria-label', `Sair d${place.to}`);
+  el('leave-button').title = `Sair d${place.to}`;
   document.querySelector('.world-help')!.innerHTML = cinema
     ? 'Clique em uma cadeira para sentar<span class="help-separator"></span>No chão para levantar'
+    : place.kind === 'toca' ? '<span class="mouse-icon"></span>Clique no chão para andar<span class="help-separator"></span>A porta embaixo leva à praça'
     : '<span class="mouse-icon"></span>Clique no chão para explorar<span class="help-separator"></span><kbd>Enter</kbd> para conversar<span class="help-separator"></span><kbd>E</kbd> emotes';
   renderMessages(); renderPeople(); controls();
   el('messages').scrollTop = el('messages').scrollHeight;
 }
-function openTab(people: boolean) {
+const tabs = ['chat', 'people', 'friends'] as const;
+function openTab(which: (typeof tabs)[number]) {
   setChatExpanded(true);
-  el('chat-panel').hidden = people; el('people-panel').hidden = !people;
-  el('chat-tab').classList.toggle('active', !people); el('people-tab').classList.toggle('active', people);
-  el('chat-tab').setAttribute('aria-selected', String(!people)); el('people-tab').setAttribute('aria-selected', String(people));
-  if (!people) el('messages').scrollTop = el('messages').scrollHeight;
+  for (const tab of tabs) {
+    el(`${tab}-panel`).hidden = tab !== which;
+    el(`${tab}-tab`).classList.toggle('active', tab === which);
+    el(`${tab}-tab`).setAttribute('aria-selected', String(tab === which));
+  }
+  if (which === 'chat') el('messages').scrollTop = el('messages').scrollHeight;
 }
 function setChatExpanded(expanded: boolean) {
   el('chat-content').hidden = !expanded;
@@ -352,8 +379,14 @@ function setChatExpanded(expanded: boolean) {
   if (expanded) el('messages').scrollTop = el('messages').scrollHeight;
 }
 el('toggle-chat').onclick = () => setChatExpanded(el('chat-content').hidden);
-el('chat-tab').onclick = () => openTab(false); el('people-tab').onclick = () => openTab(true);
-for (const id of ['chat-tab', 'people-tab']) el(id).addEventListener('keydown', event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { const people = id === 'chat-tab'; openTab(people); el(people ? 'people-tab' : 'chat-tab').focus(); event.preventDefault(); } });
+tabs.forEach((tab, index) => {
+  el(`${tab}-tab`).onclick = () => openTab(tab);
+  el(`${tab}-tab`).addEventListener('keydown', event => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    openTab(next); el(`${next}-tab`).focus(); event.preventDefault();
+  });
+});
 function enter(candidate: Profile) {
   if (!socket.connected || joining) return;
   joining = true; el('entry-error').textContent = ''; controls();
@@ -383,16 +416,16 @@ el('leave-button').onclick = () => {
   closeAppearance();
   arcade.reset();
   firefly.reset(); fishing.reset(); shop.reset();
-  socket.emit('player:leave'); profile = null; selfId = ''; joined = false; players = []; messages = []; muted.clear(); scene.setSelf(''); scene.setPlayers([]); scene.clearBubbles();
+  socket.emit('player:leave'); profile = null; selfId = ''; joined = false; players = []; messages = []; muted.clear(); friends.reset(); scene.setSelf(''); scene.setPlayers([]); scene.clearBubbles();
   applyWorld({ mapId: 'plaza', players: [], messages: [] });
   el('entry').hidden = false; document.querySelector('.layout')!.setAttribute('inert', ''); el('self-name').textContent = 'Seu lugar está aqui'; el('self-detail').textContent = 'Escolha um sapo e entre'; el('entry-error').textContent = ''; el<HTMLTextAreaElement>('message-input').value = ''; updateCount(); renderMessages(); renderPeople(); controls(); el('nickname').focus();
 };
 socket.on('connect', () => { status('Conectado ao brejo', true); if (profile) enter(profile); controls(); });
-socket.on('disconnect', () => { savingAppearance = false; closeAppearance(); joined = false; joining = false; arcade.reset(); firefly.reset(); fishing.reset(); shop.reset(); players = []; scene.setPlayers([]); scene.clearBubbles(); renderPeople(); status('Reconectando…', false); controls(); });
+socket.on('disconnect', () => { savingAppearance = false; closeAppearance(); joined = false; joining = false; arcade.reset(); firefly.reset(); fishing.reset(); shop.reset(); friends.reset(); players = []; scene.setPlayers([]); scene.clearBubbles(); renderPeople(); status('Reconectando…', false); controls(); });
 socket.on('connect_error', () => { status('Tentando conectar…', false); controls(); });
 socket.on('world:state', state => { if (joined) applyWorld(state); });
-socket.on('world:positions', current => { if (joined) { players = current.filter(p => p.mapId === currentMap); scene.setPlayers(players); const self = players.find(p => p.id === selfId); if (self) { arcade.update(self); firefly.update(self); fishing.update(self); shop.update(self); el('self-detail').textContent = self.seatId ? 'De frente para o telão' : currentMap === 'cinema' ? 'De boa no cinema' : 'De boa na praça'; } } });
-socket.on('player:joined', player => { if (!joined || player.mapId !== currentMap) return; players = [...players.filter(p => p.id !== player.id), player]; scene.setPlayers(players); renderPeople(); toast(`${player.nickname} deu um pulo ${currentMap === 'cinema' ? 'no cinema' : 'na praça'}.`); });
+socket.on('world:positions', current => { if (joined) { players = current.filter(p => p.mapId === currentMap); scene.setPlayers(players); const self = players.find(p => p.id === selfId); if (self) { arcade.update(self); firefly.update(self); fishing.update(self); shop.update(self); el('self-detail').textContent = self.seatId ? 'De frente para o telão' : `De boa ${place.at}`; } } });
+socket.on('player:joined', player => { if (!joined || player.mapId !== currentMap) return; players = [...players.filter(p => p.id !== player.id), player]; scene.setPlayers(players); renderPeople(); toast(`${player.nickname} deu um pulo ${place.at}.`); });
 socket.on('player:appearance', (id, appearance) => {
   players = players.map(player => player.id === id ? { ...player, appearance } : player);
   scene.setPlayers(players); renderPeople();
@@ -437,7 +470,7 @@ el('chat-form').addEventListener('submit', event => { event.preventDefault(); se
 input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); sendMessage(); } });
 document.addEventListener('keydown', event => {
   if (inGame() || dialogOpen()) return;
-  if (event.key === 'Enter' && joined && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); openTab(false); input.focus(); }
+  if (event.key === 'Enter' && joined && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); openTab('chat'); input.focus(); }
   if (event.key === 'Escape' && joined) { input.blur(); if (aiming) setAiming(false); }
   if (event.key.toLowerCase() === 't' && joined && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement)) { event.preventDefault(); setAiming(!aiming); }
   if (event.key === 'Tab' && !el('entry').hidden) {

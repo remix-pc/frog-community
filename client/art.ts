@@ -178,3 +178,33 @@ export function tadpoleSvg(color: string): string {
     <circle cx="12" cy="16" r="4" fill="#fffbea"/><circle cx="11" cy="16" r="2.2" fill="#233d31"/><circle cx="10.4" cy="15" r=".8" fill="#fff"/>
     <path d="M8 23q3 2 6 0" fill="none" stroke="#294737" stroke-width="1.5" stroke-linecap="round"/>`);
 }
+export function tocaGroundSvg(): string {
+  // A burrow dug under the pond bank: earthen walls, a plank floor and a round window.
+  let planks = '';
+  for (let y = 300; y < 770; y += 34) planks += `<path d="M230 ${y}H970" stroke="#a47c52" stroke-width="2"/>`;
+  for (let i = 0; i < 40; i++) planks += `<path d="M${250 + (i * 137) % 700} ${300 + Math.floor(i / 3) * 34}v34" stroke="#a47c52" stroke-width="2"/>`;
+  return svg(1200, 800, `<rect width="1200" height="800" fill="#5e4632"/>
+    <ellipse cx="600" cy="420" rx="560" ry="420" fill="#6f5339"/>
+    <path d="M200 120Q600 30 1000 120V300H200Z" fill="#c9a77a"/><path d="M200 120Q600 30 1000 120" fill="none" stroke="#8a6a46" stroke-width="10"/>
+    <path d="M200 290H1000" stroke="#8a6a46" stroke-width="8"/>
+    <circle cx="420" cy="180" r="52" fill="#a8d4dc" stroke="#7a5c3c" stroke-width="12"/><path d="M420 128v104M368 180h104" stroke="#7a5c3c" stroke-width="6"/>
+    <path d="M380 205q40-30 80 0" fill="none" stroke="#6faf7a" stroke-width="6"/>
+    <rect x="230" y="300" width="740" height="462" fill="#c79d68"/>${planks}
+    <rect x="230" y="300" width="740" height="462" fill="none" stroke="#7a5c3c" stroke-width="6"/>
+    <path d="M540 800V752q60-50 120 0V800Z" fill="#3e2c1e" stroke="#7a5c3c" stroke-width="6"/>
+    <g fill="#80a964"><circle cx="760" cy="150" r="10"/><circle cx="790" cy="140" r="7"/><circle cx="820" cy="160" r="9"/></g>
+    <path d="M740 150q40 30 100 0" fill="none" stroke="#5c8e56" stroke-width="4"/>`);
+}
+export function furnitureSvg(id: string): string {
+  const s = '#5a442c';
+  switch (id) {
+    case 'rug': return svg(220, 110, `<ellipse cx="110" cy="70" rx="104" ry="38" fill="#7fb06a" stroke="${s}" stroke-width="3"/><ellipse cx="110" cy="70" rx="74" ry="25" fill="#a5c47d"/><path d="M60 70q50-30 100 0" fill="none" stroke="#5c8e56" stroke-width="4"/>`);
+    case 'mushroom': return svg(110, 110, `<ellipse cx="55" cy="100" rx="40" ry="8" fill="#000" opacity=".15"/><path d="M45 50h20v50H45Z" fill="#f1e3c4" stroke="${s}" stroke-width="3"/><path d="M8 52Q12 8 55 8t47 44Z" fill="#d76f6a" stroke="${s}" stroke-width="3"/><g fill="#fffbea"><circle cx="35" cy="30" r="7"/><circle cx="62" cy="22" r="6"/><circle cx="80" cy="38" r="5"/></g>`);
+    case 'lamp': return svg(70, 140, `<ellipse cx="35" cy="132" rx="22" ry="6" fill="#000" opacity=".15"/><path d="M33 40v90h4V40Z" fill="${s}"/><path d="M14 46q21-50 42 0Z" fill="#c9a264" stroke="${s}" stroke-width="3"/><circle cx="35" cy="50" r="9" fill="#fff3a5"/><circle cx="35" cy="50" r="18" fill="#fff3a5" opacity=".3"/>`);
+    case 'sofa': return svg(190, 110, `<ellipse cx="95" cy="102" rx="84" ry="8" fill="#000" opacity=".15"/><path d="M14 40Q95 0 176 40V96H14Z" fill="#6f9a52" stroke="${s}" stroke-width="3"/><path d="M30 62h130v34H30Z" fill="#8fbf6a" stroke="${s}" stroke-width="3"/><path d="M95 14v48" stroke="#4f7a3d" stroke-width="3"/>`);
+    case 'plant': return svg(80, 120, `<ellipse cx="40" cy="112" rx="26" ry="6" fill="#000" opacity=".15"/><path d="M20 72h40l-6 40H26Z" fill="#c4774f" stroke="${s}" stroke-width="3"/><path d="M40 72Q20 40 8 46M40 72Q40 20 46 10M40 72q24-30 30-22" fill="none" stroke="#5c8e56" stroke-width="7" stroke-linecap="round"/>`);
+    case 'painting': return svg(120, 100, `<rect x="8" y="8" width="104" height="76" fill="#a8d4dc" stroke="#8a6a46" stroke-width="8"/><ellipse cx="60" cy="62" rx="38" ry="12" fill="#6faf7a"/><circle cx="86" cy="30" r="8" fill="#f6dc6e"/><path d="M8 92h104" stroke="#000" opacity=".15" stroke-width="6"/>`);
+    case 'radio': return svg(100, 100, `<ellipse cx="50" cy="92" rx="34" ry="6" fill="#000" opacity=".15"/><path d="M16 40q34-36 68 0v48H16Z" fill="#e8b98a" stroke="${s}" stroke-width="3"/><circle cx="38" cy="62" r="13" fill="#7a5c3c"/><circle cx="68" cy="56" r="5" fill="#d76f6a"/><circle cx="68" cy="72" r="5" fill="#6f9a52"/><path d="M70 10l10-8" stroke="${s}" stroke-width="3"/>`);
+    default: return svg(10, 10, '');
+  }
+}

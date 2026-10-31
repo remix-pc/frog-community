@@ -32,3 +32,5 @@ export function earnedFliesText(score: number) {
   const flies = fliesForScore(score);
   return flies ? ` e ganhou ${flies} ${flies === 1 ? 'mosca' : 'moscas'}` : '';
 }
+export type FriendStatus = { nickname: string; online: boolean; place: string | null };
+export const MAX_FRIENDS = 100;

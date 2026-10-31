@@ -1,4 +1,5 @@
-import type { MapId, Point } from './protocol.js';
+import { mapKind, type MapId, type MapKind, type Point } from './protocol.js';
+import { onTocaFloor } from './toca.js';
 import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES } from './cinema.js';
 import { ARCADE } from './arcade.js';
 import { FIREFLY } from './firefly.js';
@@ -24,6 +25,7 @@ export const LAMPS = [
 export const inEllipse = (p: Point, x: number, y: number, rx: number, ry: number) => ((p.x - x) / rx) ** 2 + ((p.y - y) / ry) ** 2 <= 1;
 export function isWalkable(p: Point, mapId: MapId = 'plaza'): boolean {
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 30 || p.y < 100 || p.x > 1170 || p.y > 770) return false;
+  if (mapId.startsWith('toca:')) return onTocaFloor(p);
   if (mapId === 'cinema') {
     if (Math.abs(p.x - CINEMA_SCREEN.x) < CINEMA_SCREEN.width / 2 + 20 && p.y < CINEMA_SCREEN.y + 25) return false;
     if (CINEMA_SEATS.some(s => Math.abs(p.x - s.x) < 35 && Math.abs(p.y - s.y) < 21)) return false;
@@ -48,9 +50,10 @@ export function segmentWalkable(a: Point, b: Point, mapId: MapId = 'plaza'): boo
 const COLS = WORLD.width / WORLD.cell;
 const ROWS = WORLD.height / WORLD.cell;
 const center = (i: number): Point => ({ x: (i % COLS) * WORLD.cell + 10, y: Math.floor(i / COLS) * WORLD.cell + 10 });
-const grids = Object.fromEntries((['plaza', 'cinema'] as const).map(mapId => [mapId, Array.from({ length: COLS * ROWS }, (_, i) => isWalkable(center(i), mapId))])) as Record<MapId, boolean[]>;
+// Every burrow shares the same room, so one grid serves all of them.
+const grids = Object.fromEntries((['plaza', 'cinema', 'toca:'] as const).map(mapId => [mapKind(mapId), Array.from({ length: COLS * ROWS }, (_, i) => isWalkable(center(i), mapId))])) as Record<MapKind, boolean[]>;
 function nearest(p: Point, mapId: MapId): number {
-  const walkable = grids[mapId];
+  const walkable = grids[mapKind(mapId)];
   let best = -1, distance = Infinity;
   for (let i = 0; i < walkable.length; i++) {
     if (!walkable[i]) continue;
@@ -60,7 +63,7 @@ function nearest(p: Point, mapId: MapId): number {
   return best;
 }
 export function findPath(from: Point, to: Point, mapId: MapId = 'plaza'): Point[] | null {
-  const walkable = grids[mapId];
+  const walkable = grids[mapKind(mapId)];
   if (!isWalkable(from, mapId) || !isWalkable(to, mapId)) return null;
   if (segmentWalkable(from, to, mapId)) return [to];
   const start = nearest(from, mapId), goal = nearest(to, mapId);

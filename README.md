@@ -67,6 +67,16 @@ A barraca listrada no gramado sul da praça vende peças novas com moscas: macac
 
 Na seção **Girinos** do mercadinho você adota um girino de estimação (verde, azul, rosa, roxo ou o raro dourado). **Levar junto** faz ele nadar atrás do seu sapo, visível para todos; **Guardar** manda ele descansar. O girino escolhido fica salvo com o apelido e volta com você na próxima visita.
 
+## Amigos
+
+Na aba **Na praça**, o botão **+** ao lado de um sapo envia um pedido de amizade; quem recebe escolhe **Aceitar** ou **Agora não**. A aba **♥ Amigos** mostra quem está online e onde (praça, cinema ou alguma toca). **➜** leva você até o amigo, mesmo em outro mapa; **🏠** visita a toca dele; **×** desfaz a amizade. Pedidos valem enquanto os dois estão conectados; amizades ficam salvas com o apelido.
+
+## Toca do sapo
+
+Cada apelido tem uma toca, uma salinha cavada na margem do lago. O botão 🏠 no cartão do seu sapo leva até ela, e a porta embaixo volta à praça. Só você e seus amigos podem entrar, mesmo quando você não está lá. Cada toca tem conversa própria, descartada quando fica vazia.
+
+Móveis são comprados no mercadinho (aba **Toca**): tapete, mesa de cogumelo, luminária de vagalume, sofá de folha, vaso de planta, quadro e rádio. Na sua toca, o botão 🪑 abre o modo decorar: escolha um móvel e clique no chão para colocá-lo (de novo, para mudá-lo de lugar), ou clique num móvel para tirá-lo. Cada móvel aparece uma vez, até 15 por toca; a decoração fica salva e é vista por quem estiver dentro.
+
 ## Dia e noite na praça
 
 A praça segue o horário de São Paulo (`America/Sao_Paulo`): dia das **06h às 17h59**, noite das **18h às 05h59**. À noite, o cenário escurece suavemente e seis luminárias iluminam os caminhos. A aparência é atualizada automaticamente com a página aberta e ao voltar para a aba. É necessário que o relógio do dispositivo esteja correto.
@@ -86,11 +96,11 @@ Cada mapa tem seus próprios participantes, balões e histórico das últimas 50
 - `client/`: Phaser desenha a praça e anima os sapos; HTML/CSS formam a interface acessível de entrada e conversa. Arte SVG em `client/art.ts`.
 - `server/`: Node.js, Express e Socket.IO. O servidor é a autoridade sobre identidade, posição, velocidade, trajetos e autoria de mensagens.
 - `shared/`: protocolo TypeScript, validações, mapa e busca A* com verificação de segmentos e suavização dos trajetos.
-- Dois mapas, praça e cinema, com até **20 jogadores no total**, snapshots de posições por mapa a **10 Hz**, interpolação no cliente e velocidade de 135 unidades por segundo. Transições e reservas de assentos são controladas pelo servidor.
+- Praça, cinema e uma toca por apelido, com até **20 jogadores no total**, snapshots de posições por mapa a **10 Hz**, interpolação no cliente e velocidade de 135 unidades por segundo. Transições e reservas de assentos são controladas pelo servidor.
 - Participantes e chat apenas em memória; o servidor guarda as últimas **50 mensagens de cada mapa**. Reiniciar limpa participantes e históricos, mas mantém os recordes do fliperama em disco. As preferências locais são opcionais, sem contas ou autenticação.
 - Mensagens de até **200 caracteres**, no máximo **uma por segundo por conexão**. Texto é inserido com `textContent` e nunca interpretado como HTML. Payloads Socket.IO têm limite de 8 KB.
 - Ao detectar uma desconexão, o cliente desativa chat e movimento. Após reconectar, tenta entrar com o mesmo perfil e recebe um estado completo. Se o apelido tiver sido ocupado ou a praça estiver cheia, a entrada reaparece com a explicação. Mensagens e destinos não são reenviados automaticamente.
-- Versão para computadores e grupos conhecidos. Contas, moderação para público aberto, celular, banco de dados, lojas e inventário ficam fora desta entrega.
+- Versão para computadores e grupos conhecidos. Contas, moderação para público aberto, celular e banco de dados ficam fora desta entrega.
 
 ## Avisos de atualização no Discord
 
