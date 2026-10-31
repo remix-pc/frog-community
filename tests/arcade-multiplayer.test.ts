@@ -20,7 +20,7 @@ describe('fliperama com clientes reais', () => {
     const arrived = new Promise<void>(resolve => {
       const listener: ServerEvents['world:positions'] = players => {
         const player = players.find(p => p.id === c.id);
-        if (player && Math.hypot(player.x - 650, player.y - 410) < 1) { c.off('world:positions', listener); resolve(); }
+        if (player && !player.moving && Math.hypot(player.x - 650, player.y - 410) < 1) { c.off('world:positions', listener); resolve(); }
       };
       c.on('world:positions', listener);
     });
@@ -30,7 +30,7 @@ describe('fliperama com clientes reais', () => {
     const arrived = new Promise<void>(resolve => {
       const listener: ServerEvents['world:positions'] = players => {
         const player = players.find(p => p.id === c.id);
-        if (player && Math.hypot(player.x - FIREFLY.interaction.x, player.y - FIREFLY.interaction.y) < 1) { c.off('world:positions', listener); resolve(); }
+        if (player && !player.moving && Math.hypot(player.x - FIREFLY.interaction.x, player.y - FIREFLY.interaction.y) < 1) { c.off('world:positions', listener); resolve(); }
       };
       c.on('world:positions', listener);
     });
