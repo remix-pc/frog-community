@@ -1,6 +1,7 @@
 import type { ArcadeJump, ArcadeRanking, ArcadeState } from './arcade.js';
 import type { FireflyHit, FireflyState } from './firefly.js';
 import type { MudThrow } from './mud.js';
+import type { Wallet } from './frogs.js';
 export const COLORS = [
   { name: 'Folha', hex: '#80b85c' }, { name: 'Menta', hex: '#65b79b' },
   { name: 'Lago', hex: '#66b6cd' }, { name: 'Lavanda', hex: '#aa91c9' },
@@ -78,6 +79,7 @@ export interface ServerEvents {
   'player:left': (id: string) => void;
   'player:emote': (id: string, emoteId: EmoteId) => void;
   'mud:thrown': (mud: MudThrow) => void;
+  'wallet:state': (wallet: Wallet) => void;
   'chat:message': (message: ChatMessage) => void;
   'game:error': (message: string) => void;
 }

@@ -45,3 +45,16 @@
   .emote-menu { right: 28px; bottom: 98px; }
   .world-panel[data-map-id="cinema"] .emote-menu { left: 28px; }
 }
+
+.wallet-pill {
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border-radius: 20px;
+  background: #e9eed9;
+  color: #3f6347 !important;
+  font: bold 11px 'Trebuchet MS', 'Segoe UI Emoji', sans-serif !important;
+  margin: 0 !important;
+  white-space: nowrap;
+}
+.wallet-pill.gain { animation: wallet-gain .8s ease-out; }
+@keyframes wallet-gain { 0% { transform: scale(1); background: #f3df8a; } 40% { transform: scale(1.25); } 100% { transform: scale(1); background: #e9eed9; } }

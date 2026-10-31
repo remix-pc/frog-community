@@ -53,6 +53,12 @@ O ranking único mostra os dez melhores resultados e seu recorde pessoal. O serv
 
 Os recordes sobrevivem ao reinício em `data/arcade-scores.json`, criado automaticamente e ignorado pelo Git. A variável `ARCADE_SCORES_PATH` permite escolher outro arquivo. Preserve esse arquivo ao atualizar ou mover o servidor; ambientes descartáveis precisam de um volume persistente. Se não for possível ler ou salvar, o jogo informa **Ranking indisponível** e preserva o arquivo existente. Desconectar cancela a tentativa, e a reconexão retorna à praça.
 
+## Moscas
+
+Moscas são a moeda do brejo. Ao terminar qualquer partida dos fliperamas (ou da pescaria) você ganha **1 mosca a cada 10 pontos**; o saldo aparece em 🪰 no cartão do seu sapo. Como os recordes, as moscas pertencem ao apelido, sem diferenciar maiúsculas e minúsculas: quem reutilizar um apelido compartilha moscas, compras, girino, amigos e toca.
+
+Esses dados ficam em `data/frogs.json` (ou no caminho de `FROG_DATA_PATH`), com a mesma gravação atômica do ranking. Se o arquivo não puder ser lido ou salvo, o saldo aparece como **🪰 —**, compras ficam indisponíveis e o arquivo existente é preservado.
+
 ## Dia e noite na praça
 
 A praça segue o horário de São Paulo (`America/Sao_Paulo`): dia das **06h às 17h59**, noite das **18h às 05h59**. À noite, o cenário escurece suavemente e seis luminárias iluminam os caminhos. A aparência é atualizada automaticamente com a página aberta e ao voltar para a aba. É necessário que o relógio do dispositivo esteja correto.

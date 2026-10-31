@@ -1,5 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { COLORS, DEFAULT_APPEARANCE, EMOTES, GLASSES, HATS, OUTFITS, parseProfile, type Appearance, type ChatMessage, type ClientEvents, type MapId, type Player, type Profile, type ServerEvents, type WorldState } from '../shared/protocol';
+import type { Wallet } from '../shared/frogs';
 import { dataSvg, frogSvg } from './art';
 import { createPlaza } from './scene';
 import { createTwitchScreen } from './twitch-screen';
@@ -93,6 +94,22 @@ mudButton.id = 'mud-button'; mudButton.type = 'button'; mudButton.className = 'i
 mudButton.setAttribute('aria-label', 'Arremessar lama'); mudButton.title = 'Arremessar lama (T)'; mudButton.setAttribute('aria-pressed', 'false');
 mudButton.textContent = '🟤';
 emotes.button.after(mudButton);
+const walletPill = document.createElement('span');
+walletPill.id = 'wallet'; walletPill.className = 'wallet-pill'; walletPill.hidden = true;
+walletPill.setAttribute('role', 'status');
+emotes.button.before(walletPill);
+let wallet: Wallet = { available: false, flies: 0, inventory: [] };
+function renderWallet() {
+  walletPill.hidden = !joined;
+  walletPill.textContent = wallet.available ? `🪰 ${wallet.flies}` : '🪰 —';
+  walletPill.title = wallet.available ? `Você tem ${wallet.flies} ${wallet.flies === 1 ? 'mosca' : 'moscas'}` : 'Moscas indisponíveis agora';
+  walletPill.setAttribute('aria-label', walletPill.title);
+}
+socket.on('wallet:state', next => {
+  const gained = wallet.available && next.available ? next.flies - wallet.flies : 0;
+  wallet = next; renderWallet();
+  if (gained > 0) { walletPill.classList.remove('gain'); void walletPill.offsetWidth; walletPill.classList.add('gain'); }
+});
 let aiming = false;
 function setAiming(next: boolean) {
   aiming = next && joined && socket.connected && !arcade.active && !firefly.active && !appearanceDialog.open;
@@ -215,6 +232,8 @@ function controls() {
   emotes.setEnabled(ready && !arcade.active && !firefly.active && !appearanceDialog.open);
   mudButton.disabled = !ready || arcade.active || firefly.active || appearanceDialog.open;
   if (mudButton.disabled && aiming) setAiming(false);
+  if (!joined) wallet = { available: false, flies: 0, inventory: [] };
+  renderWallet();
   el<HTMLButtonElement>('appearance-save').disabled = !ready || savingAppearance;
   el<HTMLButtonElement>('appearance-cancel').disabled = savingAppearance;
   el<HTMLButtonElement>('appearance-close').disabled = savingAppearance;

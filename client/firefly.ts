@@ -2,6 +2,7 @@ import type { Socket } from 'socket.io-client';
 import type { ClientEvents, Player, ServerEvents } from '../shared/protocol';
 import { ArcadeProximity, type ArcadeRanking } from '../shared/arcade';
 import { FIREFLY, type FireflyState } from '../shared/firefly';
+import { earnedFliesText as earned } from '../shared/frogs';
 import './firefly.css';
 
 export class FireflyUI {
@@ -117,7 +118,7 @@ export class FireflyUI {
     this.round = state;
     this.remainingUntil = performance.now() + state.remainingMs;
     this.get('[data-score]').textContent = String(state.score);
-    this.get('[data-status]').textContent = state.status === 'timeout' ? `Tempo esgotado! Você fez ${state.score} pontos.` : 'Pegue o vagalume aceso!';
+    this.get('[data-status]').textContent = state.status === 'timeout' ? `Tempo esgotado! Você fez ${state.score} pontos${earned(state.score)}.` : 'Pegue o vagalume aceso!';
     this.get('[data-finished]').hidden = state.status === 'playing';
     if (state.status !== 'playing') this.busy = false;
     this.renderBoard(); this.refreshControls();

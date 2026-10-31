@@ -2,6 +2,7 @@ import type { Socket } from 'socket.io-client';
 import { DEFAULT_APPEARANCE, type Appearance, type ClientEvents, type Player, type ServerEvents } from '../shared/protocol';
 import { ARCADE, ArcadeProximity, type ArcadeRanking, type ArcadeState, type Direction } from '../shared/arcade';
 import { dataSvg, frogSvg } from './art';
+import { earnedFliesText as earned } from '../shared/frogs';
 import './arcade.css';
 
 export class ArcadeUI {
@@ -150,7 +151,7 @@ export class ArcadeUI {
     const finished = state.status !== 'playing';
     this.get('[data-controls]').hidden = finished; this.get('[data-finished]').hidden = !finished;
     this.get('.arcade-water').classList.toggle('is-fallen', state.status === 'fell');
-    this.get('[data-status]').textContent = state.status === 'fell' ? `Splash! Você fez ${state.score} pontos.` : state.status === 'timeout' ? `Tempo esgotado! Você fez ${state.score} pontos.` : 'Siga a folha mais próxima. Boa sorte!';
+    this.get('[data-status]').textContent = state.status === 'fell' ? `Splash! Você fez ${state.score} pontos${earned(state.score)}.` : state.status === 'timeout' ? `Tempo esgotado! Você fez ${state.score} pontos${earned(state.score)}.` : 'Siga a folha mais próxima. Boa sorte!';
     if (finished) this.busy = false;
     this.refreshControls();
     if (finished && !finishedBefore) {

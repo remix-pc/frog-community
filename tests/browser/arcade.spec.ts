@@ -68,7 +68,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 108
     await jump(page); await expect(page.locator('#arcade-dialog [data-score]')).toHaveText('20');
     await page.screenshot({ path: info.outputPath(`fliperama-jogando-${viewport.width}.png`) });
     await jump(page, false);
-    await expect(page.locator('#arcade-dialog [data-status]')).toContainText('Splash! Você fez 20 pontos.');
+    await expect(page.locator('#arcade-dialog [data-status]')).toContainText('Splash! Você fez 20 pontos e ganhou 2 moscas.');
     await expect(page.locator('#arcade-dialog [data-best]')).toHaveText('Seu recorde: 20 pontos', { timeout: 10000 });
     await expect(page.locator('#arcade-dialog [data-ranking]')).toContainText('Saltador');
     await expect(page.getByRole('button', { name: 'Jogar novamente' })).toBeFocused();

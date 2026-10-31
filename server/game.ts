@@ -11,8 +11,10 @@ import { FIREFLY } from '../shared/firefly.js';
 import { MUD, parseMudTarget } from '../shared/mud.js';
 import { ArcadeRound, ArcadeScoreStore } from './arcade.js';
 import { FireflyRound } from './firefly.js';
+import { FrogStore } from './frog-store.js';
+import { fliesForScore, walletOf } from '../shared/frogs.js';
 
-export function createGameServer(options: { scorePath?: string; arcadeNow?: () => number } = {}) {
+export function createGameServer(options: { scorePath?: string; frogPath?: string; arcadeNow?: () => number } = {}) {
   const app = express();
   const http = createServer(app);
   const io = new Server<ClientEvents, ServerEvents>(http, { maxHttpBufferSize: 8192 });
@@ -34,23 +36,31 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
   const rounds = new Map<string, ArcadeRound>();
   const fireflyRounds = new Map<string, FireflyRound>();
   const scores = new ArcadeScoreStore(options.scorePath);
+  const frogs = new FrogStore(options.frogPath);
+  const sendWallet = async (player: Player) => {
+    const record = await frogs.get(player.nickname);
+    if (players.get(player.id) === player) io.to(player.id).emit('wallet:state', walletOf(record, frogs.available));
+  };
+  // Every finished minigame counts for the shared ranking and pays one fly per 10 points.
+  const reward = (player: Player | undefined, score: number) => {
+    if (!player) return;
+    void scores.record(player.nickname, score).then(async () => {
+      for (const current of players.values()) io.to(current.id).emit('arcade:ranking', await scores.ranking(current.nickname));
+    });
+    const flies = fliesForScore(score);
+    if (flies) void frogs.update(player.nickname, record => ({ ...record, flies: record.flies + flies })).then(() => sendWallet(player));
+  };
   const finishRound = (id: string, round: ArcadeRound) => {
     if (rounds.get(id) !== round || round.status === 'playing') return;
     rounds.delete(id);
     io.to(id).emit('arcade:state', round.snapshot());
-    const player = players.get(id);
-    if (player) void scores.record(player.nickname, round.score).then(async () => {
-      for (const current of players.values()) io.to(current.id).emit('arcade:ranking', await scores.ranking(current.nickname));
-    });
+    reward(players.get(id), round.score);
   };
   const finishFirefly = (id: string, round: FireflyRound) => {
     if (fireflyRounds.get(id) !== round || round.status === 'playing') return;
     fireflyRounds.delete(id);
     io.to(id).emit('firefly:state', round.snapshot());
-    const player = players.get(id);
-    if (player) void scores.record(player.nickname, round.score).then(async () => {
-      for (const current of players.values()) io.to(current.id).emit('arcade:ranking', await scores.ranking(current.nickname));
-    });
+    reward(players.get(id), round.score);
   };
   app.get('/health', (_req, res) => res.json({ status: 'ok', players: players.size }));
   app.use(express.static(resolve('dist')));
@@ -82,6 +92,7 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
       void socket.join('plaza');
       reply({ ok: true, data: { selfId: socket.id, state: snapshot('plaza') } });
       socket.to('plaza').emit('player:joined', player);
+      void sendWallet(player);
     });
     socket.on('player:appearance', (input, reply) => {
       if (typeof reply !== 'function') return;
@@ -267,7 +278,7 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
   }, 100);
   return {
     http, io,
-    close: async () => { clearInterval(timer); await new Promise<void>(done => io.close(() => done())); await scores.flush(); },
+    close: async () => { clearInterval(timer); await new Promise<void>(done => io.close(() => done())); await scores.flush(); await frogs.flush(); },
     listen: (port = 3000, host = '0.0.0.0') => new Promise<number>(done => http.listen(port, host, () => { const address = http.address(); done(typeof address === 'object' && address ? address.port : port); }))
   };
 }
