@@ -1,0 +1,22 @@
+.fishing-invite{left:77%;top:62%;border-color:#6d97a3}
+.fishing-dialog{border-color:#7ea3ad}
+.fishing-water{position:relative;height:274px;overflow:hidden;border-radius:0 0 14px 14px;background:linear-gradient(#bfe0dc 0 18%,#6ab0b8 18%,#3d8592 70%,#2f6f7c)}
+.fishing-water::before{content:'';position:absolute;inset:18% 0 auto;height:8px;background:repeating-linear-gradient(90deg,#e8f6ee66 0 22px,transparent 22px 44px);animation:fishing-ripple 3s linear infinite}
+.fishing-line{position:absolute;left:18%;top:0;width:58%;height:47%;border-top:2px solid #f5f0dc99;border-right:2px solid #f5f0dc99;border-radius:0 90% 0 0;transform-origin:left top;opacity:0;transition:opacity .2s}
+.fishing-bobber{position:absolute;left:76%;top:42%;width:24px;height:30px;margin-left:-12px;border-radius:50% 50% 45% 45%;background:linear-gradient(#e3675d 0 48%,#fffbea 48%);border:2px solid #294b39;opacity:0;transition:opacity .2s}
+.fishing-water[data-phase="waiting"] .fishing-line,.fishing-water[data-phase="bite"] .fishing-line,.fishing-water[data-phase="waiting"] .fishing-bobber,.fishing-water[data-phase="bite"] .fishing-bobber{opacity:1}
+.fishing-water[data-phase="waiting"] .fishing-bobber{animation:fishing-float 1.4s ease-in-out infinite}
+.fishing-water[data-phase="bite"] .fishing-bobber{animation:fishing-bite .18s ease-in-out infinite}
+.fishing-alert{position:absolute;left:76%;top:16%;transform:translateX(-50%);font:bold 38px Georgia,serif;color:#fff6c9;text-shadow:0 2px 0 #294b39;opacity:0}
+.fishing-water[data-phase="bite"] .fishing-alert{opacity:1;animation:fishing-pop .3s ease-out}
+.fishing-catch{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:6px 12px;border-radius:20px;background:#fffbeae6;color:#294b39;font-size:12px;font-weight:bold;white-space:nowrap}
+.fishing-main{display:block;width:100%;margin-top:10px;padding:13px;border:0;border-radius:11px;background:#315d6a;color:#fcfced;font-size:14px;font-weight:bold}
+.fishing-main:hover:not(:disabled){background:#417687}
+.fishing-water[data-phase="bite"] ~ .fishing-main{background:#c4573f}
+@keyframes fishing-float{50%{transform:translateY(4px)}}
+@keyframes fishing-bite{50%{transform:translateY(9px) rotate(8deg)}}
+@keyframes fishing-pop{from{transform:translateX(-50%) scale(.4)}}
+@keyframes fishing-ripple{to{background-position:44px 0}}
+@media(max-height:760px){.fishing-water{height:239px}}
+@media(max-width:800px){.fishing-invite{left:50%;top:70%}.fishing-dialog .arcade-layout{grid-template-columns:1fr}.fishing-dialog .arcade-ranking{border-left:0;border-top:1px solid #dbe1c8;padding:12px 0 0}}
+@media(prefers-reduced-motion:reduce){.fishing-water *,.fishing-water::before{animation:none!important}}

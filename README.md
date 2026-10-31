@@ -49,6 +49,8 @@ No **Pulo do Sapo**, siga a vitória-régia mais próxima com as setas **← / �
 
 O pequeno console de mesa, na parte inferior esquerda da praça, oferece **Pega-Vagalumes**. Toque no vagalume aceso em uma grade de nove posições ou use as teclas **1–9**. Ele muda de lugar a cada 1,5 segundo ou após uma tentativa. Cada acerto vale 10 pontos; erros não pontuam. A partida dura 60 segundos. Só é possível jogar em um fliperama por vez.
 
+No **píer do lago**, na margem sul, fica a **Pescaria do Brejo**. Lance a linha (**Espaço** ou o botão) e espere: quando a boia afundar e aparecer **!**, puxe em até 0,8 s. Puxar antes da hora espanta o peixe, e demorar deixa ele escapar. Lambari vale 10, tilápia 20, bagre 30 e o raro peixe-dourado 60 pontos. A partida dura 60 segundos e conta no mesmo ranking dos fliperamas.
+
 O ranking único mostra os dez melhores resultados e seu recorde pessoal. O servidor valida as jogadas e guarda apenas a maior pontuação de uma partida em qualquer um dos jogos por apelido, ignorando diferenças entre maiúsculas e minúsculas. Empates favorecem o recorde atingido primeiro. Não há contas: quem reutilizar um apelido compartilha aquele recorde. Os recordes existentes do Pulo do Sapo permanecem válidos.
 
 Os recordes sobrevivem ao reinício em `data/arcade-scores.json`, criado automaticamente e ignorado pelo Git. A variável `ARCADE_SCORES_PATH` permite escolher outro arquivo. Preserve esse arquivo ao atualizar ou mover o servidor; ambientes descartáveis precisam de um volume persistente. Se não for possível ler ou salvar, o jogo informa **Ranking indisponível** e preserva o arquivo existente. Desconectar cancela a tentativa, e a reconexão retorna à praça.

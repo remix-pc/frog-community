@@ -12,6 +12,8 @@ import { MUD, parseMudTarget } from '../shared/mud.js';
 import { ArcadeRound, ArcadeScoreStore } from './arcade.js';
 import { FireflyRound } from './firefly.js';
 import { FrogStore } from './frog-store.js';
+import { FishingRound } from './fishing.js';
+import { FISHING } from '../shared/fishing.js';
 import { fliesForScore, walletOf } from '../shared/frogs.js';
 
 export function createGameServer(options: { scorePath?: string; frogPath?: string; arcadeNow?: () => number } = {}) {
@@ -35,6 +37,8 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
   };
   const rounds = new Map<string, ArcadeRound>();
   const fireflyRounds = new Map<string, FireflyRound>();
+  const fishingRounds = new Map<string, FishingRound>();
+  const playing = (id: string) => rounds.has(id) || fireflyRounds.has(id) || fishingRounds.has(id);
   const scores = new ArcadeScoreStore(options.scorePath);
   const frogs = new FrogStore(options.frogPath);
   const sendWallet = async (player: Player) => {
@@ -62,6 +66,12 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     io.to(id).emit('firefly:state', round.snapshot());
     reward(players.get(id), round.score);
   };
+  const finishFishing = (id: string, round: FishingRound) => {
+    if (fishingRounds.get(id) !== round || round.status === 'playing') return;
+    fishingRounds.delete(id);
+    io.to(id).emit('fishing:state', round.snapshot());
+    reward(players.get(id), round.score);
+  };
   app.get('/health', (_req, res) => res.json({ status: 'ok', players: players.size }));
   app.use(express.static(resolve('dist')));
   io.on('connection', socket => {
@@ -69,6 +79,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     const leave = () => {
       rounds.delete(socket.id);
       fireflyRounds.delete(socket.id);
+      fishingRounds.delete(socket.id);
       paths.delete(socket.id);
       waveEnds.delete(socket.id);
       const player = players.get(socket.id);
@@ -98,7 +109,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       if (typeof reply !== 'function') return;
       const player = players.get(socket.id);
       if (!player) return reply({ ok: false, error: 'Entre na praça para personalizar seu sapo.' });
-      if (rounds.has(socket.id) || fireflyRounds.has(socket.id)) return reply({ ok: false, error: 'Termine a partida antes de personalizar seu sapo.' });
+      if (playing(socket.id)) return reply({ ok: false, error: 'Termine a partida antes de personalizar seu sapo.' });
       const appearance = parseAppearance(input);
       if (!appearance) return reply({ ok: false, error: 'Escolha roupas e acessórios disponíveis.' });
       player.appearance = appearance;
@@ -107,7 +118,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     });
     socket.on('player:move', destination => {
       const player = players.get(socket.id), now = Date.now();
-      if (!player || rounds.has(socket.id) || fireflyRounds.has(socket.id) || now - lastMove < 80) return;
+      if (!player || playing(socket.id) || now - lastMove < 80) return;
       lastMove = now;
       if (!destination || typeof destination.x !== 'number' || typeof destination.y !== 'number') return;
       const path = findPath(player, destination, player.mapId);
@@ -124,7 +135,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     });
     socket.on('mud:throw', input => {
       const player = players.get(socket.id), now = Date.now();
-      if (!player || player.seatId || rounds.has(socket.id) || fireflyRounds.has(socket.id) || now - lastMud < MUD.cooldown) return;
+      if (!player || player.seatId || playing(socket.id) || now - lastMud < MUD.cooldown) return;
       const to = parseMudTarget(input, player);
       if (!to) return;
       lastMud = now;
@@ -133,7 +144,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     });
     socket.on('player:action', input => {
       const player = players.get(socket.id), action = parseAction(input);
-      if (!player || action === undefined || player.seatId || pendingSeats.has(player.id) || rounds.has(socket.id) || fireflyRounds.has(socket.id)) return;
+      if (!player || action === undefined || player.seatId || pendingSeats.has(player.id) || playing(socket.id)) return;
       paths.delete(socket.id); player.moving = false;
       player.action = action;
       if (action === 'wave') waveEnds.set(player.id, Date.now() + WAVE_DURATION); else waveEnds.delete(player.id);
@@ -142,7 +153,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       if (typeof reply !== 'function') return;
       const player = players.get(socket.id);
       if (!player || player.mapId !== 'cinema') return reply({ ok: false, error: 'Entre no cinema para sentar.' });
-      if (rounds.has(socket.id) || fireflyRounds.has(socket.id)) return reply({ ok: false, error: 'Termine a partida antes de sentar.' });
+      if (playing(socket.id)) return reply({ ok: false, error: 'Termine a partida antes de sentar.' });
       const seat = CINEMA_SEATS.find(s => s.id === seatId);
       if (!seat) return reply({ ok: false, error: 'Escolha uma cadeira do cinema.' });
       const owner = seatOwners.get(seat.id);
@@ -163,7 +174,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     socket.on('arcade:start', reply => {
       if (typeof reply !== 'function') return;
       const player = players.get(socket.id);
-      if (rounds.has(socket.id) || fireflyRounds.has(socket.id)) return reply({ ok: false, error: 'Você já está jogando.' });
+      if (playing(socket.id)) return reply({ ok: false, error: 'Você já está jogando.' });
       if (!player || player.mapId !== 'plaza' || arcadeDistance(player) > ARCADE.enterRadius) return reply({ ok: false, error: 'Chegue perto do fliperama para jogar.' });
       paths.delete(socket.id); player.moving = false; player.action = null;
       const round = new ArcadeRound(options.arcadeNow); rounds.set(socket.id, round);
@@ -182,7 +193,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     socket.on('firefly:start', reply => {
       if (typeof reply !== 'function') return;
       const player = players.get(socket.id);
-      if (rounds.has(socket.id) || fireflyRounds.has(socket.id)) return reply({ ok: false, error: 'Você já está jogando.' });
+      if (playing(socket.id)) return reply({ ok: false, error: 'Você já está jogando.' });
       if (!player || player.mapId !== 'plaza' || arcadeDistance(player, FIREFLY) > FIREFLY.enterRadius) return reply({ ok: false, error: 'Chegue perto do fliperama para jogar.' });
       paths.delete(socket.id); player.moving = false; player.action = null;
       const round = new FireflyRound(options.arcadeNow); fireflyRounds.set(socket.id, round);
@@ -201,6 +212,28 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       reply({ ok: true, data: round.snapshot() });
     });
     socket.on('firefly:leave', () => { fireflyRounds.delete(socket.id); });
+    socket.on('fishing:start', reply => {
+      if (typeof reply !== 'function') return;
+      const player = players.get(socket.id);
+      if (playing(socket.id)) return reply({ ok: false, error: 'Você já está jogando.' });
+      if (!player || player.mapId !== 'plaza' || arcadeDistance(player, FISHING) > FISHING.enterRadius) return reply({ ok: false, error: 'Chegue perto do píer para pescar.' });
+      paths.delete(socket.id); player.moving = false; player.action = null;
+      const round = new FishingRound(options.arcadeNow); fishingRounds.set(socket.id, round);
+      reply({ ok: true, data: round.snapshot() });
+    });
+    socket.on('fishing:act', (input, reply) => {
+      if (typeof reply !== 'function') return;
+      const round = fishingRounds.get(socket.id);
+      if (!round) return reply({ ok: false, error: 'Esta pescaria já terminou.' });
+      const accepted = round.act(input);
+      finishFishing(socket.id, round);
+      if (!accepted) {
+        if (round.status === 'playing') socket.emit('fishing:state', round.snapshot());
+        return reply({ ok: false, error: 'Calma, pescador!' });
+      }
+      reply({ ok: true, data: round.snapshot() });
+    });
+    socket.on('fishing:leave', () => { fishingRounds.delete(socket.id); });
     socket.on('arcade:ranking', reply => {
       const player = players.get(socket.id);
       if (typeof reply !== 'function') return;
@@ -227,6 +260,12 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
   let previous = performance.now();
   const timer = setInterval(() => {
     for (const [id, round] of rounds) { round.expire(); finishRound(id, round); }
+    for (const [id, round] of fishingRounds) {
+      if (round.advance()) {
+        if (round.status === 'playing') io.to(id).emit('fishing:state', round.snapshot());
+        else finishFishing(id, round);
+      }
+    }
     for (const [id, round] of fireflyRounds) {
       if (round.advance()) {
         if (round.status === 'playing') io.to(id).emit('firefly:state', round.snapshot());
@@ -255,7 +294,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
         player.seatId = pendingSeats.get(player.id)!;
         pendingSeats.delete(player.id);
       }
-      if (atPortal(player, player.mapId) && !rounds.has(player.id) && !fireflyRounds.has(player.id)) {
+      if (atPortal(player, player.mapId) && !playing(player.id)) {
         const socket = io.sockets.sockets.get(player.id);
         if (!socket) continue;
         const previousMap = player.mapId, portal = PORTALS[previousMap];

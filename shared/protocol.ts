@@ -2,6 +2,7 @@ import type { ArcadeJump, ArcadeRanking, ArcadeState } from './arcade.js';
 import type { FireflyHit, FireflyState } from './firefly.js';
 import type { MudThrow } from './mud.js';
 import type { Wallet } from './frogs.js';
+import type { FishingAction, FishingState } from './fishing.js';
 export const COLORS = [
   { name: 'Folha', hex: '#80b85c' }, { name: 'Menta', hex: '#65b79b' },
   { name: 'Lago', hex: '#66b6cd' }, { name: 'Lavanda', hex: '#aa91c9' },
@@ -54,6 +55,9 @@ export interface ClientEvents {
   'firefly:start': (reply: (result: Reply<FireflyState>) => void) => void;
   'firefly:hit': (hit: FireflyHit, reply: (result: Reply<FireflyState>) => void) => void;
   'firefly:leave': () => void;
+  'fishing:start': (reply: (result: Reply<FishingState>) => void) => void;
+  'fishing:act': (action: FishingAction, reply: (result: Reply<FishingState>) => void) => void;
+  'fishing:leave': () => void;
   'arcade:start': (reply: (result: Reply<ArcadeState>) => void) => void;
   'arcade:jump': (jump: ArcadeJump, reply: (result: Reply<ArcadeState>) => void) => void;
   'arcade:leave': () => void;
@@ -71,6 +75,7 @@ export interface ClientEvents {
 export interface ServerEvents {
   'world:state': (state: WorldState) => void;
   'firefly:state': (state: FireflyState) => void;
+  'fishing:state': (state: FishingState) => void;
   'arcade:state': (state: ArcadeState) => void;
   'arcade:ranking': (ranking: ArcadeRanking) => void;
   'world:positions': (players: Player[]) => void;

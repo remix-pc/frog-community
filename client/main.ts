@@ -6,6 +6,7 @@ import { createPlaza } from './scene';
 import { createTwitchScreen } from './twitch-screen';
 import { ArcadeUI } from './arcade';
 import { FireflyUI } from './firefly';
+import { FishingUI } from './fishing';
 import { EmoteUI } from './emotes';
 import { MUD } from '../shared/mud';
 import { isNightInSaoPaulo } from './time';
@@ -86,8 +87,10 @@ const muted = new Set<string>();
 let toastTimer: ReturnType<typeof setTimeout>;
 const arcade = new ArcadeUI(socket, controls);
 const firefly = new FireflyUI(socket, controls, () => !arcade.active && !appearanceDialog.open);
+const fishing = new FishingUI(socket, controls, () => !arcade.active && !firefly.active && !appearanceDialog.open);
+const inGame = () => arcade.active || firefly.active || fishing.active;
 const appearanceDialog = el<HTMLDialogElement>('appearance-dialog');
-const emotes = new EmoteUI(socket, () => joined && socket.connected && !arcade.active && !firefly.active && !appearanceDialog.open);
+const emotes = new EmoteUI(socket, () => joined && socket.connected && !inGame() && !appearanceDialog.open);
 el('customize-button').before(emotes.button);
 const mudButton = document.createElement('button');
 mudButton.id = 'mud-button'; mudButton.type = 'button'; mudButton.className = 'icon-button';
@@ -112,7 +115,7 @@ socket.on('wallet:state', next => {
 });
 let aiming = false;
 function setAiming(next: boolean) {
-  aiming = next && joined && socket.connected && !arcade.active && !firefly.active && !appearanceDialog.open;
+  aiming = next && joined && socket.connected && !inGame() && !appearanceDialog.open;
   scene.setAiming(aiming); mudButton.setAttribute('aria-pressed', String(aiming));
   if (aiming) toast('Clique onde quer jogar a bolinha de lama. Esc cancela.');
 }
@@ -200,7 +203,7 @@ function commitAppearance(appearance: Appearance) {
 }
 function closeAppearance() { if (savingAppearance) return; if (appearanceDialog.open) appearanceDialog.close(); controls(); }
 el('customize-button').onclick = () => {
-  if (!joined || !profile || !socket.connected || arcade.active || firefly.active) return;
+  if (!joined || !profile || !socket.connected || inGame()) return;
   draftAppearance = { ...profile.appearance };
   el('appearance-error').textContent = '';
   updateDialogPreview();
@@ -227,10 +230,10 @@ function toast(message: string) { el('toast').textContent = message; el('toast')
 function status(text: string, online: boolean) { el('connection-label').textContent = text; document.querySelector('.connection')!.classList.toggle('online', online); }
 function controls() {
   const ready = joined && socket.connected;
-  scene.setEnabled(ready && !arcade.active && !firefly.active && !appearanceDialog.open); el<HTMLTextAreaElement>('message-input').disabled = !ready; el<HTMLButtonElement>('send-button').disabled = !ready || sending; el<HTMLButtonElement>('leave-button').disabled = !profile;
-  el<HTMLButtonElement>('customize-button').disabled = !ready || arcade.active || firefly.active;
-  emotes.setEnabled(ready && !arcade.active && !firefly.active && !appearanceDialog.open);
-  mudButton.disabled = !ready || arcade.active || firefly.active || appearanceDialog.open;
+  scene.setEnabled(ready && !inGame() && !appearanceDialog.open); el<HTMLTextAreaElement>('message-input').disabled = !ready; el<HTMLButtonElement>('send-button').disabled = !ready || sending; el<HTMLButtonElement>('leave-button').disabled = !profile;
+  el<HTMLButtonElement>('customize-button').disabled = !ready || inGame();
+  emotes.setEnabled(ready && !inGame() && !appearanceDialog.open);
+  mudButton.disabled = !ready || inGame() || appearanceDialog.open;
   if (mudButton.disabled && aiming) setAiming(false);
   if (!joined) wallet = { available: false, flies: 0, inventory: [] };
   renderWallet();
@@ -277,7 +280,7 @@ function applyWorld(state: WorldState) {
   players = state.players; messages = state.messages;
   scene.setMap(currentMap); scene.clearBubbles(); scene.setPlayers(players);
   twitchScreen.setMap(currentMap);
-  arcade.reset(); firefly.reset();
+  arcade.reset(); firefly.reset(); fishing.reset();
   const cinema = currentMap === 'cinema', name = cinema ? 'Cinema do Brejo' : 'Praça do Brejo';
   const place = cinema ? 'no cinema' : 'na praça';
   const panel = document.querySelector<HTMLElement>('.world-panel')!;
@@ -345,16 +348,16 @@ el('entry-form').addEventListener('submit', event => {
 el('leave-button').onclick = () => {
   closeAppearance();
   arcade.reset();
-  firefly.reset();
+  firefly.reset(); fishing.reset();
   socket.emit('player:leave'); profile = null; selfId = ''; joined = false; players = []; messages = []; muted.clear(); scene.setSelf(''); scene.setPlayers([]); scene.clearBubbles();
   applyWorld({ mapId: 'plaza', players: [], messages: [] });
   el('entry').hidden = false; document.querySelector('.layout')!.setAttribute('inert', ''); el('self-name').textContent = 'Seu lugar está aqui'; el('self-detail').textContent = 'Escolha um sapo e entre'; el('entry-error').textContent = ''; el<HTMLTextAreaElement>('message-input').value = ''; updateCount(); renderMessages(); renderPeople(); controls(); el('nickname').focus();
 };
 socket.on('connect', () => { status('Conectado ao brejo', true); if (profile) enter(profile); controls(); });
-socket.on('disconnect', () => { savingAppearance = false; closeAppearance(); joined = false; joining = false; arcade.reset(); firefly.reset(); players = []; scene.setPlayers([]); scene.clearBubbles(); renderPeople(); status('Reconectando…', false); controls(); });
+socket.on('disconnect', () => { savingAppearance = false; closeAppearance(); joined = false; joining = false; arcade.reset(); firefly.reset(); fishing.reset(); players = []; scene.setPlayers([]); scene.clearBubbles(); renderPeople(); status('Reconectando…', false); controls(); });
 socket.on('connect_error', () => { status('Tentando conectar…', false); controls(); });
 socket.on('world:state', state => { if (joined) applyWorld(state); });
-socket.on('world:positions', current => { if (joined) { players = current.filter(p => p.mapId === currentMap); scene.setPlayers(players); const self = players.find(p => p.id === selfId); if (self) { arcade.update(self); firefly.update(self); el('self-detail').textContent = self.seatId ? 'De frente para o telão' : currentMap === 'cinema' ? 'De boa no cinema' : 'De boa na praça'; } } });
+socket.on('world:positions', current => { if (joined) { players = current.filter(p => p.mapId === currentMap); scene.setPlayers(players); const self = players.find(p => p.id === selfId); if (self) { arcade.update(self); firefly.update(self); fishing.update(self); el('self-detail').textContent = self.seatId ? 'De frente para o telão' : currentMap === 'cinema' ? 'De boa no cinema' : 'De boa na praça'; } } });
 socket.on('player:joined', player => { if (!joined || player.mapId !== currentMap) return; players = [...players.filter(p => p.id !== player.id), player]; scene.setPlayers(players); renderPeople(); toast(`${player.nickname} deu um pulo ${currentMap === 'cinema' ? 'no cinema' : 'na praça'}.`); });
 socket.on('player:appearance', (id, appearance) => {
   players = players.map(player => player.id === id ? { ...player, appearance } : player);
@@ -399,7 +402,7 @@ function sendMessage() {
 el('chat-form').addEventListener('submit', event => { event.preventDefault(); sendMessage(); });
 input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); sendMessage(); } });
 document.addEventListener('keydown', event => {
-  if (arcade.active || firefly.active || appearanceDialog.open) return;
+  if (inGame() || appearanceDialog.open) return;
   if (event.key === 'Enter' && joined && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); openTab(false); input.focus(); }
   if (event.key === 'Escape' && joined) { input.blur(); if (aiming) setAiming(false); }
   if (event.key.toLowerCase() === 't' && joined && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement)) { event.preventDefault(); setAiming(!aiming); }

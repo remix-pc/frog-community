@@ -142,3 +142,12 @@ export function groundSvg(): string {
     <g transform="translate(${SIGN.x},${SIGN.y})"><path d="M-36 -12v20M36 -12v20" stroke="#876e44" stroke-width="9"/><path d="M-78 -65Q0 -80 78 -65L73 -18Q0 -8 -73 -18Z" fill="#e8d5a1" stroke="#987949" stroke-width="4"/><text x="0" y="-42" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-weight="bold" font-size="17" fill="#546c45">PRAÇA DO BREJO</text><path d="M-25 -28H25" stroke="#b5a274" stroke-width="2"/></g>
     <g opacity=".22" fill="#638f50">${TREES.map(t => `<ellipse cx="${t.x + 20}" cy="${t.y + 5}" rx="${70 * t.scale}" ry="${25 * t.scale}"/>`).join('')}</g>`);
 }
+export function fishingDockSvg(): string {
+  // Planks reach from the south shore into the pond; a rod rests against the last post.
+  let planks = '';
+  for (let i = 0; i < 7; i++) planks += `<path d="M14 ${14 + i * 12}h52v10H14Z" fill="${i % 2 ? '#b98f5e' : '#c79d68'}" stroke="#6c583e" stroke-width="2"/>`;
+  return svg(80, 112, `<ellipse cx="40" cy="104" rx="36" ry="6" fill="#355c48" opacity=".18"/>
+    <path d="M18 92v14M62 92v14M18 10v12M62 10v12" stroke="#6c583e" stroke-width="6" stroke-linecap="round"/>${planks}
+    <path d="M66 18 78 2" stroke="#7a5d3c" stroke-width="3" stroke-linecap="round"/><path d="M78 2q4 26-2 40" fill="none" stroke="#f5f0dc" stroke-width="1"/>
+    <circle cx="76" cy="42" r="3" fill="#e3675d" stroke="#294737" stroke-width="1.5"/>`);
+}

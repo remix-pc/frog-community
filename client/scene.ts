@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import { COLORS, GLASSES, HATS, OUTFITS, type Appearance, type MapId, type Player, type Point } from '../shared/protocol';
 import { inEllipse, isWalkable, LAMPS, POND, TREES, WORLD } from '../shared/world';
 import { MUD } from '../shared/mud';
-import { arcadeSvg, dataSvg, fireflyConsoleSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampGlowSvg, lampSvg, nightOverlaySvg, outfitSvg, treeSvg } from './art';
+import { arcadeSvg, dataSvg, fireflyConsoleSvg, fishingDockSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampGlowSvg, lampSvg, nightOverlaySvg, outfitSvg, treeSvg } from './art';
 import { ARCADE } from '../shared/arcade';
 import { FIREFLY } from '../shared/firefly';
+import { FISHING } from '../shared/fishing';
 import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES, PORTALS } from '../shared/cinema';
 import { cinemaChairSvg, cinemaGroundSvg, cinemaScreenSvg, seatedCapSvg, seatedFrogSvg, seatedGlassesSvg, seatedOutfitSvg } from './cinema-art';
 
@@ -39,6 +40,7 @@ export class PlazaScene extends Phaser.Scene {
     OUTFITS.forEach(item => { if (item.id) this.load.svg(`seated-outfit:${item.id}`, dataSvg(seatedOutfitSvg(item.id))); });
     this.load.svg('arcade', dataSvg(arcadeSvg()));
     this.load.svg('firefly-console', dataSvg(fireflyConsoleSvg()));
+    this.load.svg('fishing-dock', dataSvg(fishingDockSvg()));
     this.load.svg('lamp', dataSvg(lampSvg()));
     this.load.svg('lamp-glow', dataSvg(lampGlowSvg()));
     this.load.svg('night-overlay', dataSvg(nightOverlaySvg()));
@@ -57,6 +59,7 @@ export class PlazaScene extends Phaser.Scene {
       this.add.graphics().lineStyle(100, 0xe2d6a8).lineBetween(490, 0, 490, 167);
       this.add.image(ARCADE.x, ARCADE.y + 12, 'arcade').setOrigin(0.5, 1).setDepth(ARCADE.y);
       this.add.image(FIREFLY.x, FIREFLY.y + 6, 'firefly-console').setOrigin(0.5, 1).setDepth(FIREFLY.y);
+      this.add.image(FISHING.x, FISHING.y + 6, 'fishing-dock').setOrigin(0.5, 1).setScale(1.1).setDepth(FISHING.y - 40);
       // Subtle glints drift across the pond; everything remains readable at rest.
       for (let i = 0; i < 7; i++) {
         const ripple = this.add.ellipse(800 + (i * 43) % 260, 240 + (i * 53) % 160, 28 + i * 3, 7).setStrokeStyle(2, 0xe9f3d3, 0.4);
@@ -97,7 +100,10 @@ export class PlazaScene extends Phaser.Scene {
         clicked.y >= ARCADE.y - 158 && clicked.y <= ARCADE.y + 12;
       const fireflyClicked = this.mapId === 'plaza' && Math.abs(clicked.x - FIREFLY.x) <= 42 &&
         clicked.y >= FIREFLY.y - 82 && clicked.y <= FIREFLY.y + 6;
-      const point = portalClicked ? portal.point : cabinetClicked ? ARCADE.interaction : fireflyClicked ? FIREFLY.interaction : clicked;
+      const dockClicked = this.mapId === 'plaza' && Math.abs(clicked.x - FISHING.x) <= 44 &&
+        clicked.y >= FISHING.y - 118 && clicked.y <= FISHING.y + 6;
+      const point = portalClicked ? portal.point : cabinetClicked ? ARCADE.interaction : fireflyClicked ? FIREFLY.interaction
+        : dockClicked ? FISHING.interaction : clicked;
       if (!isWalkable(point, this.mapId)) { this.onInvalid(); return; }
       this.onMove(point);
       this.destination!.setPosition(point.x, point.y).setVisible(true).setAlpha(1).setScale(0.5);
