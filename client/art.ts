@@ -10,6 +10,8 @@ function outfitArt(id: Appearance['outfit']): string {
     case 'hoodie': return `<path d="M42 59q18-10 36 0l9 10-6 27q-21 10-42 0l-6-27Z" fill="#8d91bd" stroke="#294737" stroke-width="3"/><path d="M44 62q16 18 32 0M49 82h22v10H49z" fill="none" stroke="#d9d9ed" stroke-width="3"/><path d="M56 68v10m8-10v10" stroke="#fff8e5" stroke-width="2"/>`;
     case 'jacket': return `<path d="M38 60l17-4 5 16 5-16 17 4 7 34q-13 10-28 4l-1-20-1 20q-15 6-28-4Z" fill="#c9a264" stroke="#294737" stroke-width="3" stroke-linejoin="round"/><path d="M52 59l8 16 8-16M60 76v21M40 82h12m16 0h12" fill="none" stroke="#7a6047" stroke-width="2.5"/><circle cx="65" cy="84" r="2" fill="#fff0c2"/>`;
     case 'cape': return `<path d="M39 59Q22 68 18 96Q60 111 102 96Q98 68 81 59l-21 8Z" fill="#d68185" stroke="#294737" stroke-width="3" stroke-linejoin="round"/><path d="M43 65q17 13 34 0" fill="none" stroke="#f6d1ad" stroke-width="4"/><circle cx="60" cy="68" r="4" fill="#edc47a" stroke="#294737" stroke-width="2"/>`;
+    case 'overalls': return `<path d="M40 64h40l3 30q-23 11-46 0Z" fill="#5f86b8" stroke="#294737" stroke-width="3" stroke-linejoin="round"/><path d="M44 64l-4-8m36 8 4-8" stroke="#5f86b8" stroke-width="5" stroke-linecap="round"/><rect x="51" y="70" width="18" height="12" rx="2" fill="#7da0cb" stroke="#294737" stroke-width="2"/><circle cx="44" cy="67" r="2.5" fill="#f2d27a"/><circle cx="76" cy="67" r="2.5" fill="#f2d27a"/>`;
+    case 'floral': return `<path d="M36 63l-10 7 8 11 7-5v17q19 10 38 0V76l7 5 8-11-10-7-8 5H44Z" fill="#7cc4c0" stroke="#294737" stroke-width="3" stroke-linejoin="round"/><g fill="#f4d36b"><circle cx="48" cy="78" r="4"/><circle cx="70" cy="88" r="4"/><circle cx="66" cy="72" r="3"/></g><g fill="#e98a8a"><circle cx="56" cy="90" r="3.5"/><circle cx="76" cy="77" r="3"/></g><path d="M52 64l8 8 8-8" fill="none" stroke="#fff4d4" stroke-width="3"/>`;
     default: return '';
   }
 }
@@ -19,6 +21,7 @@ function glassesArt(id: Appearance['glasses']): string {
     case 'sunglasses': return `<path d="M25 25h29l-3 19q-12 8-22-2Zm41 0h29l-4 17q-10 10-22 2Z" fill="#344f52" stroke="#253d40" stroke-width="3" stroke-linejoin="round"/><path d="M54 29q6-5 12 0M30 28l-9-3m69 3 9-3" fill="none" stroke="#253d40" stroke-width="3"/><path d="M31 29h13m27 0h13" stroke="#c3dfd4" stroke-width="2" opacity=".55"/>`;
     case 'square': return `<g fill="none" stroke="#bd795b" stroke-width="3.5" stroke-linejoin="round"><rect x="26" y="22" width="28" height="23" rx="5"/><rect x="66" y="22" width="28" height="23" rx="5"/><path d="M54 30q6-4 12 0M26 27l-7-3m75 3 7-3"/></g>`;
     case 'heart': return `<g fill="#eea7b3" fill-opacity=".32" stroke="#a85d75" stroke-width="3" stroke-linejoin="round"><path d="M40 45Q17 31 29 23q7-5 11 2 7-9 14-2 10 10-14 22Z"/><path d="M80 45Q57 31 69 23q7-5 11 2 7-9 14-2 10 10-14 22Z"/></g><path d="M54 29q6-4 12 0" fill="none" stroke="#a85d75" stroke-width="3"/>`;
+    case 'star': return `<g fill="#f6dc6e" fill-opacity=".45" stroke="#c48b2c" stroke-width="3" stroke-linejoin="round"><path d="M40 17l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z"/><path d="M80 17l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z"/></g><path d="M54 31q6-4 12 0" fill="none" stroke="#c48b2c" stroke-width="3"/>`;
     default: return '';
   }
 }
@@ -28,6 +31,9 @@ function hatArt(id: Appearance['hat']): string {
     case 'bucket': return `<path d="M35 5h50l8 22H27Z" fill="#edcf83" stroke="#294737" stroke-width="3" stroke-linejoin="round"/><path d="M24 25q36-11 72 0l5 6q-41 12-82 0Z" fill="#d5b36d" stroke="#294737" stroke-width="3"/><path d="M34 18h52" stroke="#fff0b7" stroke-width="3"/>`;
     case 'tophat': return `<path d="M41-4h38l4 28H37Z" fill="#4d5965" stroke="#294737" stroke-width="3"/><path d="M39 17h43v7H39Z" fill="#b17a9b"/><path d="M27 25h66q7 0 7 5H20q0-5 7-5Z" fill="#4d5965" stroke="#294737" stroke-width="3"/>`;
     case 'crown': return `<path d="M29 23L25 2l19 12L59-4l16 18L95 2l-4 21Z" fill="#e9c45e" stroke="#294737" stroke-width="3" stroke-linejoin="round"/><path d="M30 22h60v8H30Z" fill="#d9a84e" stroke="#294737" stroke-width="3"/><circle cx="60" cy="19" r="4" fill="#c77f87"/><circle cx="42" cy="21" r="3" fill="#86aeaa"/><circle cx="78" cy="21" r="3" fill="#86aeaa"/>`;
+    case 'lilypad': return `<path d="M60 22L84 8Q98 18 88 27Q60 36 32 27Q22 18 36 8Z" fill="#79ad5e" stroke="#3f7149" stroke-width="3" stroke-linejoin="round"/><path d="M60 22V9M60 22 44 14M60 22l16-8" stroke="#a5c47d" stroke-width="2"/><circle cx="72" cy="12" r="5" fill="#f1b6c2" stroke="#c77f87" stroke-width="2"/>`;
+    case 'beanie': return `<path d="M31 26Q30 2 60 2T89 26Z" fill="#d76f6a" stroke="#294737" stroke-width="3"/><path d="M28 22h64v9H28Z" fill="#f1e3c4" stroke="#294737" stroke-width="3" rx="3"/><path d="M45 8v14m15-18v18m15-14v14" stroke="#b9554f" stroke-width="2"/><circle cx="60" cy="-1" r="6" fill="#f1e3c4" stroke="#294737" stroke-width="2.5"/>`;
+    case 'flowers': return `<path d="M28 24q32-12 64 0" fill="none" stroke="#6f9a52" stroke-width="4" stroke-linecap="round"/>${[[32, 22, '#f1b6c2'], [46, 16, '#f6dc6e'], [60, 14, '#ffffff'], [74, 16, '#c8b2e3'], [88, 22, '#f1b6c2']].map(([x, y, c]) => `<g transform="translate(${x} ${y})"><circle r="6" fill="${c}" stroke="#8b6f7d" stroke-width="1.5"/><circle r="2.2" fill="#e9a94d"/></g>`).join('')}`;
     default: return '';
   }
 }
@@ -150,4 +156,18 @@ export function fishingDockSvg(): string {
     <path d="M18 92v14M62 92v14M18 10v12M62 10v12" stroke="#6c583e" stroke-width="6" stroke-linecap="round"/>${planks}
     <path d="M66 18 78 2" stroke="#7a5d3c" stroke-width="3" stroke-linecap="round"/><path d="M78 2q4 26-2 40" fill="none" stroke="#f5f0dc" stroke-width="1"/>
     <circle cx="76" cy="42" r="3" fill="#e3675d" stroke="#294737" stroke-width="1.5"/>`);
+}
+export function shopStallSvg(): string {
+  return svg(150, 150, `<ellipse cx="75" cy="140" rx="68" ry="9" fill="#355c48" opacity=".2"/>
+    <g stroke="#6c583e" stroke-width="3" stroke-linejoin="round">
+      <path d="M18 40v95M132 40v95" stroke-width="6"/>
+      <path d="M12 92h126v42H12Z" fill="#c79d68"/><path d="M12 92h126v9H12Z" fill="#e0bb7a"/>
+      <path d="M8 22h134l-6 26H14Z" fill="#fff4d4"/>
+      ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${14 + i * 21} 22h11l-1 26h-11Z" fill="#d76f6a" stroke="none"/>`).join('')}
+      <path d="M14 48q10 10 20 0 10 10 21 0 10 10 20 0 10 10 21 0 10 10 20 0 10 10 21 0" fill="#fff4d4"/>
+    </g>
+    <rect x="34" y="4" width="82" height="18" rx="5" fill="#365b44"/>
+    <text x="75" y="17" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-size="10" font-weight="bold" fill="#fff4d4">MERCADINHO</text>
+    <g stroke="#294737" stroke-width="2"><circle cx="40" cy="84" r="9" fill="#79ad5e"/><path d="M58 76h22l-3 14H61Z" fill="#5f86b8"/><path d="M92 84q7-12 16 0Z" fill="#d76f6a"/><circle cx="118" cy="82" r="6" fill="#f6dc6e"/></g>
+    <text x="75" y="122" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-size="9" fill="#5a442c">&#129712; MOSCAS AQUI</text>`);
 }

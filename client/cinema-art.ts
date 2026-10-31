@@ -51,7 +51,7 @@ export function seatedFrogSvg(color: string) {
 }
 
 export function seatedOutfitSvg(id: NonNullable<Appearance['outfit']>) {
-  const color = { tshirt: '#e7a36f', hoodie: '#8d91bd', jacket: '#c9a264', cape: '#d68185' }[id];
+  const color = { tshirt: '#e7a36f', hoodie: '#8d91bd', jacket: '#c9a264', cape: '#d68185', overalls: '#5f86b8', floral: '#7cc4c0' }[id];
   return svg(120, 110, `<path d="${id === 'cape' ? 'M37 59Q25 69 18 98q42 15 84 0Q95 69 83 59Z' : 'M35 61q25-11 50 0l9 29q-34 20-68 0Z'}" fill="${color}" stroke="#294737" stroke-width="3"/>
     ${id === 'hoodie' ? '<path d="M41 61q19-14 38 0l-4 17q-15 9-30 0Z" fill="#a7abd0" stroke="#656887" stroke-width="2"/>' : '<path d="M45 63q15 6 30 0" stroke="#fff4d4" opacity=".4" stroke-width="3" fill="none"/>'}`);
 }

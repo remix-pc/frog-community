@@ -2,6 +2,7 @@ import type { MapId, Point } from './protocol.js';
 import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES } from './cinema.js';
 import { ARCADE } from './arcade.js';
 import { FIREFLY } from './firefly.js';
+import { SHOP } from './shop.js';
 export const WORLD = { width: 1200, height: 800, cell: 20, speed: 135 };
 export const SPAWN = { x: 550, y: 490 };
 // These footprints are also used to draw the scenery. Positions are frog foot points.
@@ -31,6 +32,7 @@ export function isWalkable(p: Point, mapId: MapId = 'plaza'): boolean {
   }
   if (Math.abs(p.x - ARCADE.x) < 48 && Math.abs(p.y - ARCADE.y) < 28) return false;
   if (Math.abs(p.x - FIREFLY.x) < 30 && Math.abs(p.y - FIREFLY.y) < 16) return false;
+  if (Math.abs(p.x - SHOP.x) < 62 && Math.abs(p.y - SHOP.y) < 26) return false;
   if (inEllipse(p, POND.x, POND.y, POND.rx + 20, POND.ry + 20)) return false;
   if (TREES.some(t => inEllipse(p, t.x, t.y, 36 * t.scale, 25 * t.scale))) return false;
   if (ROCKS.some(r => inEllipse(p, r.x, r.y, r.rx + 14, r.ry + 14))) return false;

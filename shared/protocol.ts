@@ -9,20 +9,25 @@ export const COLORS = [
   { name: 'Pitanga', hex: '#d9898b' }, { name: 'Pêssego', hex: '#e5a265' },
   { name: 'Sol', hex: '#d7bf58' }, { name: 'Musgo', hex: '#678b5c' }
 ] as const;
+// Items with a price are sold in the Mercadinho do Brejo and must be owned to be worn.
 export const OUTFITS = [
-  { id: null, name: 'Nenhuma' }, { id: 'tshirt', name: 'Camiseta' },
-  { id: 'hoodie', name: 'Moletom' }, { id: 'jacket', name: 'Jaqueta' },
-  { id: 'cape', name: 'Capa' }
+  { id: null, name: 'Nenhuma', price: 0 }, { id: 'tshirt', name: 'Camiseta', price: 0 },
+  { id: 'hoodie', name: 'Moletom', price: 0 }, { id: 'jacket', name: 'Jaqueta', price: 0 },
+  { id: 'cape', name: 'Capa', price: 0 },
+  { id: 'overalls', name: 'Macacão', price: 40 }, { id: 'floral', name: 'Camisa florida', price: 60 }
 ] as const;
 export const GLASSES = [
-  { id: null, name: 'Nenhum' }, { id: 'round', name: 'Redondos' },
-  { id: 'sunglasses', name: 'Escuros' }, { id: 'square', name: 'Quadrados' },
-  { id: 'heart', name: 'Coração' }
+  { id: null, name: 'Nenhum', price: 0 }, { id: 'round', name: 'Redondos', price: 0 },
+  { id: 'sunglasses', name: 'Escuros', price: 0 }, { id: 'square', name: 'Quadrados', price: 0 },
+  { id: 'heart', name: 'Coração', price: 0 },
+  { id: 'star', name: 'Estrela', price: 45 }
 ] as const;
 export const HATS = [
-  { id: null, name: 'Nenhum' }, { id: 'cap', name: 'Boné' },
-  { id: 'bucket', name: 'Pescador' }, { id: 'tophat', name: 'Cartola' },
-  { id: 'crown', name: 'Coroa' }
+  { id: null, name: 'Nenhum', price: 0 }, { id: 'cap', name: 'Boné', price: 0 },
+  { id: 'bucket', name: 'Pescador', price: 0 }, { id: 'tophat', name: 'Cartola', price: 0 },
+  { id: 'crown', name: 'Coroa', price: 0 },
+  { id: 'lilypad', name: 'Vitória-régia', price: 30 }, { id: 'beanie', name: 'Gorro', price: 35 },
+  { id: 'flowers', name: 'Coroa de flores', price: 50 }
 ] as const;
 export type Appearance = {
   outfit: (typeof OUTFITS)[number]['id'];
@@ -69,6 +74,7 @@ export interface ClientEvents {
   'player:emote': (emoteId: EmoteId) => void;
   'player:action': (action: Action | null) => void;
   'mud:throw': (target: Point) => void;
+  'shop:buy': (itemId: string, reply: (result: Reply<Wallet>) => void) => void;
   'chat:send': (text: string, reply: (result: Reply) => void) => void;
   'player:leave': () => void;
 }

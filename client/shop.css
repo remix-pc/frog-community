@@ -1,0 +1,22 @@
+#shop-button { font-size: 14px; line-height: 1; font-family: 'Segoe UI Emoji', sans-serif; }
+.shop-invite { left: 56%; top: 58%; border-color: #c48b5c; }
+
+.shop-dialog { width: min(760px, calc(100vw - 32px)); max-height: min(90dvh, 720px); padding: 0; border: 2px solid #d3a874; border-radius: 20px; color: #294b39; background: #fffbea; box-shadow: 0 24px 100px #1c392c50; overflow: auto; }
+.shop-dialog::backdrop { background: #203c2c85; backdrop-filter: blur(5px); }
+.shop-head { display: flex; align-items: center; gap: 14px; padding: 22px 26px 14px; border-bottom: 1px solid #ecdcbc; }
+.shop-head > div { flex: 1; }
+.shop-head h2 { margin: 8px 0 0; font: 400 29px Georgia, serif; }
+.shop-head .icon-button { font-size: 22px; }
+.shop-wallet { padding: 7px 12px; border-radius: 20px; background: #f3e4b8; font: bold 13px 'Trebuchet MS', 'Segoe UI Emoji', sans-serif; white-space: nowrap; }
+.shop-tabs { display: flex; gap: 4px; padding: 0 26px; border-bottom: 1px solid #ecdcbc; }
+.shop-tabs button { border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 12px 10px; background: transparent; color: #87927c; font-size: 12px; }
+.shop-tabs button[aria-selected="true"] { color: #8a5a2e; border-bottom-color: #c48b5c; font-weight: bold; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 18px 26px; }
+.shop-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 10px; border: 1px solid #ecdcbc; border-radius: 14px; background: #fffef8; text-align: center; }
+.shop-card img { width: 100px; height: 92px; object-fit: contain; background: #eef3e0; border-radius: 12px; }
+.shop-card strong { font-size: 13px; }
+.shop-price { font: bold 12px 'Trebuchet MS', 'Segoe UI Emoji', sans-serif; color: #8a5a2e; }
+.shop-card button { width: 100%; padding: 8px; border: 1px solid #c9d7b6; border-radius: 9px; background: #e8f0db; color: #315d42; font-size: 12px; font-weight: bold; }
+.shop-card button.buy { border-color: #b5784a; background: #c48b5c; color: #fffbea; }
+.shop-card button.buy:hover:not(:disabled) { background: #b5784a; }
+.shop-note { margin: 0; padding: 0 26px 18px; font-size: 11px; color: #8a947e; }
