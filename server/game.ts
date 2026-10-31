@@ -8,6 +8,7 @@ import { findPath, SPAWN, WORLD } from '../shared/world.js';
 import { atPortal, CINEMA_SEATS, PORTALS } from '../shared/cinema.js';
 import { ARCADE, arcadeDistance } from '../shared/arcade.js';
 import { FIREFLY } from '../shared/firefly.js';
+import { MUD, parseMudTarget } from '../shared/mud.js';
 import { ArcadeRound, ArcadeScoreStore } from './arcade.js';
 import { FireflyRound } from './firefly.js';
 
@@ -54,7 +55,7 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
   app.get('/health', (_req, res) => res.json({ status: 'ok', players: players.size }));
   app.use(express.static(resolve('dist')));
   io.on('connection', socket => {
-    let lastMessage = 0, lastMove = 0, lastEmote = 0;
+    let lastMessage = 0, lastMove = 0, lastEmote = 0, lastMud = 0;
     const leave = () => {
       rounds.delete(socket.id);
       fireflyRounds.delete(socket.id);
@@ -109,6 +110,15 @@ export function createGameServer(options: { scorePath?: string; arcadeNow?: () =
       if (!player || !emote || now - lastEmote < EMOTE_COOLDOWN) return;
       lastEmote = now;
       io.to(player.mapId).emit('player:emote', player.id, emote);
+    });
+    socket.on('mud:throw', input => {
+      const player = players.get(socket.id), now = Date.now();
+      if (!player || player.seatId || rounds.has(socket.id) || fireflyRounds.has(socket.id) || now - lastMud < MUD.cooldown) return;
+      const to = parseMudTarget(input, player);
+      if (!to) return;
+      lastMud = now;
+      if (Math.abs(to.x - player.x) > 0.1) player.facing = to.x >= player.x ? 1 : -1;
+      io.to(player.mapId).emit('mud:thrown', { id: randomUUID(), playerId: player.id, from: { x: player.x, y: player.y - MUD.launchHeight }, to });
     });
     socket.on('player:action', input => {
       const player = players.get(socket.id), action = parseAction(input);

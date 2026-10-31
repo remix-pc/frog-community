@@ -1,4 +1,5 @@
-#emote-button { font-size: 15px; line-height: 1; font-family: 'Segoe UI Emoji', sans-serif; }
+#emote-button, #mud-button { font-size: 15px; line-height: 1; font-family: 'Segoe UI Emoji', sans-serif; }
+#mud-button[aria-pressed="true"] { background: #eaddd2; border-color: #b98d66; }
 
 .emote-menu {
   position: absolute;

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GLASSES, HATS, OUTFITS, type Appearance, type MapId, type Player, type Point } from '../shared/protocol';
-import { isWalkable, LAMPS, TREES, WORLD } from '../shared/world';
+import { inEllipse, isWalkable, LAMPS, POND, TREES, WORLD } from '../shared/world';
+import { MUD } from '../shared/mud';
 import { arcadeSvg, dataSvg, fireflyConsoleSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampGlowSvg, lampSvg, nightOverlaySvg, outfitSvg, treeSvg } from './art';
 import { ARCADE } from '../shared/arcade';
 import { FIREFLY } from '../shared/firefly';
@@ -24,6 +25,8 @@ export class PlazaScene extends Phaser.Scene {
   onMove: (point: Point) => void = () => {};
   onSit: (seatId: string) => void = () => {};
   onInvalid: () => void = () => {};
+  onThrow: (point: Point) => void = () => {};
+  private aiming = false;
   constructor() { super('plaza'); }
   preload() {
     this.load.svg('cinema-ground', dataSvg(cinemaGroundSvg()));
@@ -82,6 +85,7 @@ export class PlazaScene extends Phaser.Scene {
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!this.enabled || pointer.rightButtonDown()) return;
       const clicked = { x: pointer.worldX, y: pointer.worldY };
+      if (this.aiming) { this.onThrow(clicked); return; }
       // The cabinet is an obstacle. Clicking its art should lead to the playable side.
       const portal = PORTALS[this.mapId];
       const portalClicked = Math.abs(clicked.x - portal.point.x) <= 90 && Math.abs(clicked.y - portal.point.y) <= 28;
@@ -115,6 +119,41 @@ export class PlazaScene extends Phaser.Scene {
     this.avatars.clear();
     this.children.removeAll(true);
     this.drawMap();
+  }
+  setAiming(aiming: boolean) {
+    this.aiming = aiming;
+    this.game.canvas.style.cursor = aiming ? 'crosshair' : '';
+    this.game.canvas.dataset.aiming = String(aiming);
+  }
+  throwMud(from: Point, to: Point) {
+    if (!this.ready) return;
+    const ball = this.add.circle(from.x, from.y, 7, 0x7a5a3a).setStrokeStyle(2, 0x4f3a27).setDepth(2900);
+    const arc = Math.min(130, 30 + Math.hypot(to.x - from.x, to.y - from.y) * 0.35);
+    const splash = () => {
+      ball.destroy();
+      const water = this.mapId === 'plaza' && inEllipse(to, POND.x, POND.y, POND.rx, POND.ry);
+      if (water) {
+        const ring = this.add.ellipse(to.x, to.y, 14, 6).setStrokeStyle(2, 0xe9f3d3, 0.9).setDepth(to.y);
+        this.tweens.add({ targets: ring, scaleX: 4, scaleY: 4, alpha: 0, duration: 900, onComplete: () => ring.destroy() });
+        return;
+      }
+      const blot = this.add.graphics().setDepth(to.y - 1).setPosition(to.x, to.y);
+      blot.fillStyle(0x6e5136, 0.85).fillEllipse(0, 0, 34, 13);
+      for (let i = 0; i < 6; i++) { const angle = i * 1.05 + 0.3; blot.fillCircle(Math.cos(angle) * 22, Math.sin(angle) * 9, 3 + (i % 3)); }
+      blot.setScale(0.3);
+      this.tweens.add({ targets: blot, scale: 1, duration: 140, ease: 'Back.Out' });
+      this.tweens.add({ targets: blot, alpha: 0, delay: 900, duration: 600, onComplete: () => blot.destroy() });
+      // A frog standing where the mud lands gives a little shake.
+      for (const avatar of this.avatars.values()) {
+        if (Math.hypot(avatar.root.x - to.x, avatar.root.y - to.y) > 30) continue;
+        this.tweens.add({ targets: avatar.visual, angle: { from: -12, to: 12 }, duration: 70, yoyo: true, repeat: 2, onComplete: () => avatar.visual.setAngle(0) });
+      }
+    };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { splash(); return; }
+    this.tweens.addCounter({ from: 0, to: 1, duration: MUD.flight, onUpdate: tween => {
+      const t = tween.getValue() ?? 0;
+      ball.setPosition(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t - Math.sin(Math.PI * t) * arc);
+    }, onComplete: splash });
   }
   setSelf(id: string) { this.selfId = id; }
   setEnabled(enabled: boolean) { this.enabled = enabled; }

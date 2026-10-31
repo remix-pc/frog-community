@@ -6,6 +6,7 @@ import { createTwitchScreen } from './twitch-screen';
 import { ArcadeUI } from './arcade';
 import { FireflyUI } from './firefly';
 import { EmoteUI } from './emotes';
+import { MUD } from '../shared/mud';
 import { isNightInSaoPaulo } from './time';
 import './style.css';
 import './game-chat.css';
@@ -87,6 +88,18 @@ const firefly = new FireflyUI(socket, controls, () => !arcade.active && !appeara
 const appearanceDialog = el<HTMLDialogElement>('appearance-dialog');
 const emotes = new EmoteUI(socket, () => joined && socket.connected && !arcade.active && !firefly.active && !appearanceDialog.open);
 el('customize-button').before(emotes.button);
+const mudButton = document.createElement('button');
+mudButton.id = 'mud-button'; mudButton.type = 'button'; mudButton.className = 'icon-button';
+mudButton.setAttribute('aria-label', 'Arremessar lama'); mudButton.title = 'Arremessar lama (T)'; mudButton.setAttribute('aria-pressed', 'false');
+mudButton.textContent = '🟤';
+emotes.button.after(mudButton);
+let aiming = false;
+function setAiming(next: boolean) {
+  aiming = next && joined && socket.connected && !arcade.active && !firefly.active && !appearanceDialog.open;
+  scene.setAiming(aiming); mudButton.setAttribute('aria-pressed', String(aiming));
+  if (aiming) toast('Clique onde quer jogar a bolinha de lama. Esc cancela.');
+}
+mudButton.onclick = () => setAiming(!aiming);
 try { const saved = parseProfile(JSON.parse(localStorage.getItem('frog-profile') || 'null')); if (saved) { el<HTMLInputElement>('nickname').value = saved.nickname; selectedColor = saved.color; selectedAppearance = saved.appearance; } } catch { /* Storage may be unavailable in private browsers. */ }
 const appearanceGroups = [
   { key: 'outfit', title: 'Roupas', options: OUTFITS },
@@ -200,6 +213,8 @@ function controls() {
   scene.setEnabled(ready && !arcade.active && !firefly.active && !appearanceDialog.open); el<HTMLTextAreaElement>('message-input').disabled = !ready; el<HTMLButtonElement>('send-button').disabled = !ready || sending; el<HTMLButtonElement>('leave-button').disabled = !profile;
   el<HTMLButtonElement>('customize-button').disabled = !ready || arcade.active || firefly.active;
   emotes.setEnabled(ready && !arcade.active && !firefly.active && !appearanceDialog.open);
+  mudButton.disabled = !ready || arcade.active || firefly.active || appearanceDialog.open;
+  if (mudButton.disabled && aiming) setAiming(false);
   el<HTMLButtonElement>('appearance-save').disabled = !ready || savingAppearance;
   el<HTMLButtonElement>('appearance-cancel').disabled = savingAppearance;
   el<HTMLButtonElement>('appearance-close').disabled = savingAppearance;
@@ -342,6 +357,14 @@ scene.onSit = seatId => {
   });
 };
 scene.onInvalid = () => toast('Escolha um ponto no caminho ou na grama.');
+scene.onThrow = point => {
+  setAiming(false);
+  const self = players.find(p => p.id === selfId);
+  if (!self || !joined || !socket.connected) return;
+  if (Math.hypot(point.x - self.x, point.y - self.y) > MUD.range) { toast('Longe demais! Mire mais perto do seu sapo.'); return; }
+  socket.emit('mud:throw', point);
+};
+socket.on('mud:thrown', mud => { if (joined) scene.throwMud(mud.from, mud.to); });
 const input = el<HTMLTextAreaElement>('message-input');
 function updateCount() { el('message-count').textContent = `${input.value.length} / 200`; }
 input.addEventListener('input', updateCount);
@@ -359,7 +382,8 @@ input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event
 document.addEventListener('keydown', event => {
   if (arcade.active || firefly.active || appearanceDialog.open) return;
   if (event.key === 'Enter' && joined && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); openTab(false); input.focus(); }
-  if (event.key === 'Escape' && joined) input.blur();
+  if (event.key === 'Escape' && joined) { input.blur(); if (aiming) setAiming(false); }
+  if (event.key.toLowerCase() === 't' && joined && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement)) { event.preventDefault(); setAiming(!aiming); }
   if (event.key === 'Tab' && !el('entry').hidden) {
     const focusable = Array.from(el('entry').querySelectorAll<HTMLElement>('input, button:not(:disabled)')); const first = focusable[0], last = focusable.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
