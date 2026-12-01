@@ -7,10 +7,18 @@ import { MUD } from '../shared/mud';
 import { arcadeSvg, dataSvg, fireflyConsoleSvg, fishingDockSvg, furnitureSvg, shopStallSvg, tadpoleSvg, tocaGroundSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampGlowSvg, lampSvg, nightOverlaySvg, outfitSvg, treeSvg } from './art';
 import { ARCADE } from '../shared/arcade';
 import { FIREFLY } from '../shared/firefly';
-import { FISHING } from '../shared/fishing';
+import { fishingSpotIn } from '../shared/fishing';
 import { PETS, SHOP } from '../shared/shop';
-import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES, portalOf } from '../shared/cinema';
+import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES } from '../shared/cinema';
+import { CAFE, DOJO, FLORESTA, LAGOA, portalsOf, ROOM_PORTALS, seatsOf } from '../shared/rooms';
+import { GOLDEN_FLIES } from '../shared/forest';
 import { cinemaChairSvg, cinemaGroundSvg, cinemaScreenSvg, seatedCapSvg, seatedFrogSvg, seatedGlassesSvg, seatedOutfitSvg } from './cinema-art';
+import { cafeChairSvg, cafeGroundSvg, cafeTableSvg, cushionSvg, dojoGroundSvg, dojoTableSvg, florestaGroundSvg, goldenFlySvg, lagoaGroundSvg, lanternSvg, logSvg, palmSvg, portalSignSvg, pottedPlantSvg } from './rooms-art';
+
+const GROUNDS: Record<ReturnType<typeof mapKind>, string> = { plaza: 'ground', cinema: 'cinema-ground', toca: 'toca-ground', dojo: 'dojo-ground', lagoa: 'lagoa-ground', floresta: 'floresta-ground', cafe: 'cafe-ground' };
+// Only the cinema shows a seated frog from behind; cushions and café chairs use the grass crouch.
+const theaterSeat = (seatId: string | null) => seatId?.startsWith('seat-') ? seatId : null;
+const SIGN_LABELS = [...new Set(Object.values(ROOM_PORTALS).flat().map(p => p.label))];
 
 type Avatar = { root: Phaser.GameObjects.Container; visual: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse; layers: Record<keyof Appearance, Phaser.GameObjects.Image>; hand: Phaser.GameObjects.Text; pet?: Phaser.GameObjects.Image; rendered: string; target: Player; phase: number };
 export class PlazaScene extends Phaser.Scene {
@@ -36,6 +44,8 @@ export class PlazaScene extends Phaser.Scene {
   private decorating = false;
   private layout: Furniture[] = [];
   private furniture: Phaser.GameObjects.Image[] = [];
+  private goldenFlies = new Map<string, Phaser.GameObjects.Image>();
+  private foundFlies = new Set<string>();
   constructor() { super('plaza'); }
   preload() {
     this.load.svg('cinema-ground', dataSvg(cinemaGroundSvg()));
@@ -51,6 +61,20 @@ export class PlazaScene extends Phaser.Scene {
     this.load.svg('fishing-dock', dataSvg(fishingDockSvg()));
     this.load.svg('shop-stall', dataSvg(shopStallSvg()));
     this.load.svg('toca-ground', dataSvg(tocaGroundSvg()));
+    this.load.svg('dojo-ground', dataSvg(dojoGroundSvg()));
+    this.load.svg('dojo-table', dataSvg(dojoTableSvg()));
+    this.load.svg('cushion', dataSvg(cushionSvg()));
+    this.load.svg('lantern', dataSvg(lanternSvg()));
+    this.load.svg('lagoa-ground', dataSvg(lagoaGroundSvg()));
+    this.load.svg('palm', dataSvg(palmSvg()));
+    this.load.svg('floresta-ground', dataSvg(florestaGroundSvg()));
+    this.load.svg('log', dataSvg(logSvg()));
+    this.load.svg('golden-fly', dataSvg(goldenFlySvg()));
+    this.load.svg('cafe-ground', dataSvg(cafeGroundSvg()));
+    this.load.svg('cafe-table', dataSvg(cafeTableSvg()));
+    this.load.svg('cafe-chair', dataSvg(cafeChairSvg()));
+    this.load.svg('potted-plant', dataSvg(pottedPlantSvg()));
+    SIGN_LABELS.forEach(label => this.load.svg(`sign:${label}`, dataSvg(portalSignSvg(label))));
     FURNITURE.forEach(f => this.load.svg(`furniture:${f.id}`, dataSvg(furnitureSvg(f.id))));
     this.load.svg('lamp', dataSvg(lampSvg()));
     this.load.svg('lamp-glow', dataSvg(lampGlowSvg()));
@@ -63,37 +87,75 @@ export class PlazaScene extends Phaser.Scene {
     GLASSES.forEach(item => { if (item.id) this.load.svg(`glasses:${item.id}`, dataSvg(glassesSvg(item.id))); });
     HATS.forEach(item => { if (item.id) this.load.svg(`hat:${item.id}`, dataSvg(hatSvg(item.id))); });
   }
-  private drawMap() {
-    const kind = mapKind(this.mapId), cinema = kind === 'cinema';
-    const lamps = cinema ? CINEMA_LAMPS : kind === 'toca' ? [] : LAMPS, trees = cinema ? CINEMA_TREES : kind === 'toca' ? [] : TREES;
-    this.add.image(0, 0, cinema ? 'cinema-ground' : kind === 'toca' ? 'toca-ground' : 'ground').setOrigin(0);
-    this.furniture = [];
-    if (kind === 'toca') this.setFurniture(this.layout);
-    else if (!cinema) {
-      this.add.graphics().lineStyle(100, 0xe2d6a8).lineBetween(490, 0, 490, 167);
-      this.add.image(ARCADE.x, ARCADE.y + 12, 'arcade').setOrigin(0.5, 1).setDepth(ARCADE.y);
-      this.add.image(FIREFLY.x, FIREFLY.y + 6, 'firefly-console').setOrigin(0.5, 1).setDepth(FIREFLY.y);
-      this.add.image(FISHING.x, FISHING.y + 6, 'fishing-dock').setOrigin(0.5, 1).setScale(1.1).setDepth(FISHING.y - 40);
-      this.add.image(SHOP.x, SHOP.y + 26, 'shop-stall').setOrigin(0.5, 1).setDepth(SHOP.y);
-      // Subtle glints drift across the pond; everything remains readable at rest.
-      for (let i = 0; i < 7; i++) {
-        const ripple = this.add.ellipse(800 + (i * 43) % 260, 240 + (i * 53) % 160, 28 + i * 3, 7).setStrokeStyle(2, 0xe9f3d3, 0.4);
-        this.tweens.add({ targets: ripple, x: ripple.x + 15, alpha: 0.1, scaleX: 1.4, duration: 2200 + i * 320, yoyo: true, repeat: -1, delay: i * 430 });
-      }
-    } else {
-      this.add.image(CINEMA_SCREEN.x, CINEMA_SCREEN.y, 'cinema-screen').setOrigin(0.5, 1).setDepth(2502);
-      for (const seat of CINEMA_SEATS) {
-        this.add.image(seat.x, seat.y + 28, 'chair').setOrigin(0.5, 1).setDepth(seat.y - 30);
-        this.add.image(seat.x, seat.y + 28, 'chair-back').setOrigin(0.5, 1).setDepth(seat.access.y + 0.5);
-      }
+  private ripples(area: { x: number; y: number; width: number; height: number }, count: number) {
+    // Subtle glints drift across the water; everything remains readable at rest.
+    for (let i = 0; i < count; i++) {
+      const ripple = this.add.ellipse(area.x + (i * 97) % area.width, area.y + (i * 53) % area.height, 28 + (i % 7) * 3, 7).setStrokeStyle(2, 0xe9f3d3, 0.4);
+      this.tweens.add({ targets: ripple, x: ripple.x + 15, alpha: 0.1, scaleX: 1.4, duration: 2200 + (i % 7) * 320, yoyo: true, repeat: -1, delay: i * 430 });
     }
-    lamps.forEach(lamp => this.add.image(lamp.x, lamp.y + 5, 'lamp').setOrigin(0.5, 1).setDepth(lamp.y));
+  }
+  private drawMap() {
+    const kind = mapKind(this.mapId);
+    let lamps: readonly Point[] = [], trees: readonly { x: number; y: number; scale: number }[] = [], lampTexture = 'lamp';
+    this.add.image(0, 0, GROUNDS[kind]).setOrigin(0);
+    this.furniture = [];
+    this.goldenFlies.clear();
+    switch (kind) {
+      case 'toca': this.setFurniture(this.layout); break;
+      case 'plaza':
+        lamps = LAMPS; trees = TREES;
+        this.add.graphics().lineStyle(100, 0xe2d6a8).lineBetween(490, 0, 490, 167).lineStyle(76, 0xe2d6a8).lineBetween(800, 0, 770, 150).lineStyle(64, 0xe2d6a8).lineBetween(1200, 555, 1110, 585);
+        this.add.image(ARCADE.x, ARCADE.y + 12, 'arcade').setOrigin(0.5, 1).setDepth(ARCADE.y);
+        this.add.image(FIREFLY.x, FIREFLY.y + 6, 'firefly-console').setOrigin(0.5, 1).setDepth(FIREFLY.y);
+        this.add.image(SHOP.x, SHOP.y + 26, 'shop-stall').setOrigin(0.5, 1).setDepth(SHOP.y);
+        this.ripples({ x: 800, y: 240, width: 260, height: 160 }, 7);
+        break;
+      case 'cinema':
+        lamps = CINEMA_LAMPS; trees = CINEMA_TREES;
+        this.add.image(CINEMA_SCREEN.x, CINEMA_SCREEN.y, 'cinema-screen').setOrigin(0.5, 1).setDepth(2502);
+        for (const seat of CINEMA_SEATS) {
+          this.add.image(seat.x, seat.y + 28, 'chair').setOrigin(0.5, 1).setDepth(seat.y - 30);
+          this.add.image(seat.x, seat.y + 28, 'chair-back').setOrigin(0.5, 1).setDepth(seat.access.y + 0.5);
+        }
+        break;
+      case 'dojo':
+        lamps = DOJO.lanterns; lampTexture = 'lantern';
+        DOJO.tables.forEach(t => this.add.image(t.x, t.y + 34, 'dojo-table').setOrigin(0.5, 1).setDepth(t.y));
+        break;
+      case 'lagoa':
+        LAGOA.palms.forEach(t => this.add.image(t.x, t.y + 12 * t.scale, 'palm').setOrigin(0.5, 1).setScale(t.scale).setDepth(t.y));
+        this.ripples({ x: 120, y: 120, width: 960, height: 220 }, 12);
+        break;
+      case 'floresta':
+        trees = FLORESTA.trees;
+        FLORESTA.logs.forEach(l => this.add.image(l.x, l.y + 20, 'log').setOrigin(0.5, 1).setDepth(l.y));
+        for (const fly of GOLDEN_FLIES) {
+          const image = this.add.image(fly.x, fly.y - 18, 'golden-fly').setDepth(fly.y).setVisible(!this.foundFlies.has(fly.id));
+          this.tweens.add({ targets: image, y: fly.y - 26, alpha: 0.65, duration: 1300 + fly.x % 500, yoyo: true, repeat: -1 });
+          this.goldenFlies.set(fly.id, image);
+        }
+        break;
+      case 'cafe':
+        CAFE.tables.forEach(t => this.add.image(t.x, t.y + 34, 'cafe-table').setOrigin(0.5, 1).setDepth(t.y));
+        CAFE.plants.forEach(p => this.add.image(p.x, p.y + 10, 'potted-plant').setOrigin(0.5, 1).setDepth(p.y));
+        break;
+    }
+    // Low seats (cushions, café chairs) sit under the frog; theater seats are drawn above.
+    for (const seat of seatsOf(this.mapId)) if (!seat.theater) this.add.image(seat.x, seat.y + 12, kind === 'dojo' ? 'cushion' : 'cafe-chair').setOrigin(0.5, 1).setDepth(seat.y - 20);
+    const spot = fishingSpotIn(this.mapId);
+    if (spot) this.add.image(spot.x, spot.y + 6, 'fishing-dock').setOrigin(0.5, 1).setScale(1.1).setDepth(spot.y - 40);
+    if (kind !== 'toca') for (const portal of portalsOf(this.mapId)) {
+      const { x, y } = portal.point, offset = y < 200 ? { x: 0, y: 70 } : y > 700 ? { x: 100, y: 8 } : x < 200 ? { x: 70, y: -10 } : { x: -70, y: -10 };
+      // Signs stay readable above trees; only the night overlay covers them.
+      this.add.image(x + offset.x, y + offset.y, `sign:${portal.label}`).setOrigin(0.5, 1).setDepth(2400);
+    }
+    lamps.forEach(lamp => this.add.image(lamp.x, lamp.y + 5, lampTexture).setOrigin(0.5, 1).setDepth(lamp.y));
     trees.forEach(t => this.add.image(t.x, t.y + 17 * t.scale, 'tree').setOrigin(0.5, 1).setScale(t.scale).setDepth(t.y));
     this.focusRing = this.add.ellipse(0, 0, 64, 27).setStrokeStyle(2.5, 0xfff6d7).setVisible(false);
     this.destination = this.add.circle(0, 0, 10).setStrokeStyle(2, 0x54744b).setVisible(false);
     this.nightOverlay = this.add.image(0, 0, 'night-overlay').setOrigin(0).setDepth(2500).setAlpha(0);
     this.lampGlows = lamps.map(lamp => this.add.image(lamp.x, lamp.y - 83, 'lamp-glow').setDepth(2501).setAlpha(0));
-    if (cinema) this.lampGlows.push(this.add.image(720, 215, 'lamp-glow').setScale(1.8, 1).setDepth(2501).setAlpha(0));
+    if (kind === 'cinema') this.lampGlows.push(this.add.image(720, 215, 'lamp-glow').setScale(1.8, 1).setDepth(2501).setAlpha(0));
     this.game.canvas.dataset.mapId = this.mapId;
     this.game.canvas.dataset.seatId = '';
     this.applyNight(false);
@@ -111,21 +173,24 @@ export class PlazaScene extends Phaser.Scene {
         return;
       }
       // The cabinet is an obstacle. Clicking its art should lead to the playable side.
-      const portal = portalOf(this.mapId);
-      const portalClicked = Math.abs(clicked.x - portal.point.x) <= 90 && Math.abs(clicked.y - portal.point.y) <= 28;
-      if (this.mapId === 'cinema' && !portalClicked) {
-        const seat = CINEMA_SEATS.find(s => Math.abs(clicked.x - s.x) <= 38 && clicked.y >= s.y - 42 && clicked.y <= s.y + 28);
+      const portal = portalsOf(this.mapId).find(p => Math.abs(clicked.x - p.point.x) <= (p.point.y < 200 || p.point.y > 700 ? 90 : 40) && Math.abs(clicked.y - p.point.y) <= (p.point.y < 200 || p.point.y > 700 ? 28 : 60));
+      const portalClicked = !!portal;
+      if (!portalClicked) {
+        const seat = seatsOf(this.mapId).find(s => s.theater
+          ? Math.abs(clicked.x - s.x) <= 38 && clicked.y >= s.y - 42 && clicked.y <= s.y + 28
+          : Math.abs(clicked.x - s.x) <= 36 && clicked.y >= s.y - 60 && clicked.y <= s.y + 18);
         if (seat) { this.onSit(seat.id); return; }
       }
+      const spot = fishingSpotIn(this.mapId);
       const cabinetClicked = this.mapId === 'plaza' && Math.abs(clicked.x - ARCADE.x) <= 60 &&
         clicked.y >= ARCADE.y - 158 && clicked.y <= ARCADE.y + 12;
       const fireflyClicked = this.mapId === 'plaza' && Math.abs(clicked.x - FIREFLY.x) <= 42 &&
         clicked.y >= FIREFLY.y - 82 && clicked.y <= FIREFLY.y + 6;
       const shopClicked = this.mapId === 'plaza' && Math.abs(clicked.x - SHOP.x) <= 70 && clicked.y >= SHOP.y - 124 && clicked.y <= SHOP.y + 26;
-      const dockClicked = this.mapId === 'plaza' && Math.abs(clicked.x - FISHING.x) <= 44 &&
-        clicked.y >= FISHING.y - 118 && clicked.y <= FISHING.y + 6;
-      const point = portalClicked ? portal.point : cabinetClicked ? ARCADE.interaction : fireflyClicked ? FIREFLY.interaction
-        : dockClicked ? FISHING.interaction : shopClicked ? SHOP.interaction : clicked;
+      const dockClicked = !!spot && Math.abs(clicked.x - spot.x) <= 44 &&
+        clicked.y >= spot.y - 118 && clicked.y <= spot.y + 6;
+      const point = portal ? portal.point : cabinetClicked ? ARCADE.interaction : fireflyClicked ? FIREFLY.interaction
+        : dockClicked ? spot!.interaction : shopClicked ? SHOP.interaction : clicked;
       if (!isWalkable(point, this.mapId)) { this.onInvalid(); return; }
       this.onMove(point);
       this.destination!.setPosition(point.x, point.y).setVisible(true).setAlpha(1).setScale(0.5);
@@ -155,6 +220,17 @@ export class PlazaScene extends Phaser.Scene {
     // Rugs lie flat under everyone; other pieces sort by their base like the frogs.
     this.furniture = layout.map(f => this.add.image(f.x, f.y, `furniture:${f.itemId}`).setOrigin(0.5, f.itemId === 'rug' ? 0.6 : 1).setDepth(f.itemId === 'rug' ? 1 : f.y));
   }
+  /** Golden flies already caught today disappear from the trail. */
+  setFoundFlies(found: readonly string[], caught?: string) {
+    this.foundFlies = new Set(found);
+    if (!this.ready) return;
+    for (const [id, image] of this.goldenFlies) {
+      if (id === caught && image.visible) {
+        this.tweens.killTweensOf(image);
+        this.tweens.add({ targets: image, y: image.y - 60, scale: 1.6, alpha: 0, duration: 700, onComplete: () => image.setVisible(false) });
+      } else image.setVisible(!this.foundFlies.has(id));
+    }
+  }
   setDecorating(decorating: boolean) {
     this.decorating = decorating;
     this.game.canvas.style.cursor = decorating ? 'copy' : '';
@@ -171,7 +247,8 @@ export class PlazaScene extends Phaser.Scene {
     const arc = Math.min(130, 30 + Math.hypot(to.x - from.x, to.y - from.y) * 0.35);
     const splash = () => {
       ball.destroy();
-      const water = this.mapId === 'plaza' && inEllipse(to, POND.x, POND.y, POND.rx, POND.ry);
+      const water = (this.mapId === 'plaza' && inEllipse(to, POND.x, POND.y, POND.rx, POND.ry))
+        || (this.mapId === 'lagoa' && inEllipse(to, LAGOA.water.x, LAGOA.water.y, LAGOA.water.rx, LAGOA.water.ry));
       if (water) {
         const ring = this.add.ellipse(to.x, to.y, 14, 6).setStrokeStyle(2, 0xe9f3d3, 0.9).setDepth(to.y);
         this.tweens.add({ targets: ring, scaleX: 4, scaleY: 4, alpha: 0, duration: 900, onComplete: () => ring.destroy() });
@@ -239,7 +316,7 @@ export class PlazaScene extends Phaser.Scene {
     if (!ids.has(this.selfId)) this.focusRing?.setVisible(false);
   }
   private applyAppearance(avatar: Avatar) {
-    const { color, appearance, seatId } = avatar.target;
+    const { color, appearance } = avatar.target, seatId = theaterSeat(avatar.target.seatId);
     const key = `${color}:${appearance.outfit}:${appearance.glasses}:${appearance.hat}:${seatId}`;
     if (avatar.rendered === key) return;
     avatar.base.setTexture(seatId ? `seated:${color}` : color);
@@ -276,21 +353,21 @@ export class PlazaScene extends Phaser.Scene {
       const blend = 1 - Math.exp(-delta / 70);
       root.x += (target.x - root.x) * blend; root.y += (target.y - root.y) * blend;
       root.setDepth(root.y);
-      const action = target.seatId || target.moving ? null : target.action;
-      const grounded = action === 'sit';
-      const hopping = target.seatId || grounded ? 0 : target.moving ? Math.abs(Math.sin(time / 105 + avatar.phase)) * 8
+      const theater = theaterSeat(target.seatId), action = target.seatId || target.moving ? null : target.action;
+      const grounded = action === 'sit' || (!!target.seatId && !theater);
+      const hopping = theater || grounded ? 0 : target.moving ? Math.abs(Math.sin(time / 105 + avatar.phase)) * 8
         : action === 'dance' ? Math.abs(Math.sin(time / 160)) * 13 : Math.sin(time / 420 + avatar.phase) * 1.2;
-      visual.y = (target.seatId ? -58 : grounded ? -24 : -29) - hopping;
-      avatar.label.y = target.seatId ? -8 : 18;
-      avatar.shadow.y = target.seatId ? -16 : 1;
+      visual.y = (theater ? -58 : grounded ? -24 : -29) - hopping;
+      avatar.label.y = theater ? -8 : 18;
+      avatar.shadow.y = theater ? -16 : 1;
       const facing = action === 'dance' ? (Math.floor(time / 480) % 2 ? -1 : 1) : target.facing;
       // Sitting on the grass is a front-facing crouch; the cinema art shows the frog from behind.
-      visual.setScale(!target.seatId && facing < 0 ? -1 : 1, target.seatId ? 0.9 : grounded ? 0.84 : 1);
+      visual.setScale(!theater && facing < 0 ? -1 : 1, theater ? 0.9 : grounded ? 0.84 : 1);
       visual.setAngle(target.moving ? Math.sin(time / 105 + avatar.phase) * 3 : action === 'dance' ? Math.sin(time / 160) * 9 : action === 'wave' ? Math.sin(time / 110) * 6 : 0);
       avatar.hand.setVisible(action === 'wave').setAngle(Math.sin(time / 110) * 28);
       this.updatePet(avatar, time, delta);
       if (id === this.selfId) {
-        this.focusRing?.setVisible(true).setPosition(root.x, root.y + (target.seatId ? -16 : 1)).setDepth(root.y - 0.5);
+        this.focusRing?.setVisible(true).setPosition(root.x, root.y + (theater ? -16 : 1)).setDepth(root.y - 0.5);
         this.game.canvas.dataset.seatId = target.seatId ?? '';
       }
       const bubble = this.bubbles.get(id);

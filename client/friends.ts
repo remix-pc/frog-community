@@ -4,7 +4,7 @@ import type { FriendStatus } from '../shared/frogs';
 import { nicknameKey } from '../shared/arcade';
 import './friends.css';
 
-type Host = { toast: (text: string) => void; ready: () => boolean };
+type Host = { toast: (text: string) => void; ready: () => boolean; challenge: (nickname: string) => void };
 
 // Friend list panel, friend requests and the "add friend" buttons on the people list.
 export class FriendsUI {
@@ -94,7 +94,10 @@ export class FriendsUI {
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'icon-button'; remove.textContent = '×';
       remove.title = 'Desfazer amizade'; remove.setAttribute('aria-label', `Desfazer amizade com ${friend.nickname}`);
       remove.onclick = () => { if (window.confirm(`Desfazer a amizade com ${friend.nickname}?`)) this.act('friend:remove', friend.nickname, 'Não conseguimos atualizar a lista.'); };
-      row.append(dot, text, go, home, remove);
+      const duel = document.createElement('button'); duel.type = 'button'; duel.className = 'icon-button'; duel.textContent = '⚔';
+      duel.disabled = !friend.online; duel.title = 'Desafiar para Cartas do Brejo'; duel.setAttribute('aria-label', `Desafiar ${friend.nickname} para um duelo de cartas`);
+      duel.onclick = () => this.host.challenge(friend.nickname);
+      row.append(dot, text, go, duel, home, remove);
       this.list.append(row);
     }
   }

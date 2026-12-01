@@ -4,6 +4,8 @@ import type { MudThrow } from './mud.js';
 import type { FriendStatus, Furniture, Wallet } from './frogs.js';
 import type { FishingAction, FishingState } from './fishing.js';
 import type { PetId } from './shop.js';
+import type { RoomId } from './rooms.js';
+import type { CardMatchView, CardPlay } from './cards.js';
 export const COLORS = [
   { name: 'Folha', hex: '#80b85c' }, { name: 'Menta', hex: '#65b79b' },
   { name: 'Lago', hex: '#66b6cd' }, { name: 'Lavanda', hex: '#aa91c9' },
@@ -51,8 +53,8 @@ export type Action = (typeof ACTIONS)[number]['id'];
 export const EMOTE_COOLDOWN = 700;
 export const WAVE_DURATION = 2500;
 export type Point = { x: number; y: number };
-export type MapId = 'plaza' | 'cinema' | `toca:${string}`;
-export type MapKind = 'plaza' | 'cinema' | 'toca';
+export type MapId = RoomId | `toca:${string}`;
+export type MapKind = RoomId | 'toca';
 export const mapKind = (mapId: MapId): MapKind => mapId.startsWith('toca:') ? 'toca' : mapId as MapKind;
 export type Profile = { nickname: string; color: string; appearance: Appearance };
 export type Player = Profile & Point & { id: string; moving: boolean; facing: number; mapId: MapId; seatId: string | null; action: Action | null; pet: PetId | null };
@@ -87,8 +89,15 @@ export interface ClientEvents {
   'toca:enter': (owner: string | null, reply: (result: Reply) => void) => void;
   'toca:layout': (layout: Furniture[], reply: (result: Reply<Furniture[]>) => void) => void;
   'chat:send': (text: string, reply: (result: Reply) => void) => void;
+  'cards:collection': (reply: (result: Reply<string[]>) => void) => void;
+  'cards:buyPack': (reply: (result: Reply<CardPackResult>) => void) => void;
+  'cards:invite': (nickname: string, reply: (result: Reply) => void) => void;
+  'cards:respond': (playerId: string, accept: boolean, reply: (result: Reply) => void) => void;
+  'cards:play': (play: CardPlay, reply: (result: Reply<CardMatchView>) => void) => void;
+  'cards:forfeit': () => void;
   'player:leave': () => void;
 }
+export type CardPackResult = { got: string[]; refund: number; collection: string[]; wallet: Wallet };
 export interface ServerEvents {
   'world:state': (state: WorldState) => void;
   'firefly:state': (state: FireflyState) => void;
@@ -108,6 +117,10 @@ export interface ServerEvents {
   'toca:furniture': (furniture: Furniture[]) => void;
   'chat:message': (message: ChatMessage) => void;
   'game:error': (message: string) => void;
+  'cards:invited': (from: { id: string; nickname: string }) => void;
+  'cards:declined': (nickname: string) => void;
+  'cards:state': (match: CardMatchView) => void;
+  'forest:found': (found: string[], caught: string | null) => void;
 }
 export function parseProfile(value: unknown): Profile | null {
   if (!value || typeof value !== 'object') return null;

@@ -1,5 +1,4 @@
 import type { MapId, Point } from './protocol.js';
-import { isTocaMap, TOCA } from './toca.js';
 
 export const CINEMA_SEATS = Array.from({ length: 24 }, (_, index) => {
   const row = Math.floor(index / 6), column = index % 6;
@@ -14,11 +13,15 @@ export const CINEMA_TREES = [
   { x: 150, y: 650, scale: 1.1 }, { x: 1040, y: 745, scale: 0.8 }
 ];
 export const CINEMA_LAMPS = [{ x: 340, y: 340 }, { x: 1080, y: 340 }, { x: 340, y: 640 }, { x: 1080, y: 640 }];
-export type Portal = { point: Point; arrival: Point; destination: MapId };
-export const PORTALS: Record<'plaza' | 'cinema', Portal> = {
+// The plaza ↔ cinema passage. Every other portal lives in rooms.ts.
+export const PORTALS: Record<'plaza' | 'cinema', { point: Point; arrival: Point; destination: MapId }> = {
   plaza: { point: { x: 490, y: 105 }, arrival: { x: 720, y: 700 }, destination: 'cinema' },
   cinema: { point: { x: 720, y: 755 }, arrival: { x: 490, y: 160 }, destination: 'plaza' }
 };
-// A burrow's door always leads back to the plaza.
-export const portalOf = (mapId: MapId): Portal => isTocaMap(mapId) ? { point: TOCA.door, arrival: TOCA.plazaArrival, destination: 'plaza' } : PORTALS[mapId];
-export const atPortal = (point: Point, mapId: MapId) => { const portal = portalOf(mapId); return Math.hypot(point.x - portal.point.x, point.y - portal.point.y) <= 16; };
+const inEllipse = (p: Point, x: number, y: number, rx: number, ry: number) => ((p.x - x) / rx) ** 2 + ((p.y - y) / ry) ** 2 <= 1;
+export function cinemaWalkable(p: Point) {
+  if (Math.abs(p.x - CINEMA_SCREEN.x) < CINEMA_SCREEN.width / 2 + 20 && p.y < CINEMA_SCREEN.y + 25) return false;
+  if (CINEMA_SEATS.some(s => Math.abs(p.x - s.x) < 35 && Math.abs(p.y - s.y) < 21)) return false;
+  if (CINEMA_TREES.some(t => inEllipse(p, t.x, t.y, 36 * t.scale, 25 * t.scale))) return false;
+  return !CINEMA_LAMPS.some(l => Math.hypot(p.x - l.x, p.y - l.y) < 13);
+}

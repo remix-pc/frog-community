@@ -5,6 +5,14 @@ export const FISHING = {
   duration: 60_000, biteMin: 1_500, biteMax: 4_000, biteWindow: 800, attemptDuration: 250,
 } as const;
 
+// The plaza dock and the pier on the Lagoa Grande share the same rules.
+export const FISHING_SPOTS = [
+  { mapId: 'plaza', ...FISHING },
+  { mapId: 'lagoa', ...FISHING, x: 600, y: 432, interaction: { x: 600, y: 470 } },
+] as const;
+export type FishingSpot = (typeof FISHING_SPOTS)[number];
+export const fishingSpotIn = (mapId: string): FishingSpot | undefined => FISHING_SPOTS.find(spot => spot.mapId === mapId);
+
 export const FISH = [
   { id: 'lambari', name: 'Lambari', points: 10, weight: 50 },
   { id: 'tilapia', name: 'Tilápia', points: 20, weight: 30 },

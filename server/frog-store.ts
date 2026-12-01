@@ -4,7 +4,12 @@ import { dirname } from 'node:path';
 import { nicknameKey } from '../shared/arcade.js';
 import { emptyRecord, parseFrogRecord, type FrogRecord } from '../shared/frogs.js';
 
-const copy = (record: FrogRecord): FrogRecord => ({ ...record, inventory: [...record.inventory], friends: [...record.friends], toca: record.toca.map(item => ({ ...item })) });
+const copy = (record: FrogRecord): FrogRecord => {
+  const result: FrogRecord = { ...record, inventory: [...record.inventory], friends: [...record.friends], toca: record.toca.map(item => ({ ...item })) };
+  if (record.cards) result.cards = [...record.cards];
+  if (record.forest) result.forest = { day: record.forest.day, found: [...record.forest.found] };
+  return result;
+};
 
 // Same durability rules as the arcade ranking: writes are queued and atomic, and an unreadable
 // file makes the store unavailable instead of being replaced.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { atPortal, CINEMA_SCREEN, CINEMA_SEATS, PORTALS } from '../shared/cinema';
+import { CINEMA_SCREEN, CINEMA_SEATS, PORTALS } from '../shared/cinema';
+import { atPortal } from '../shared/rooms';
 import { findPath, isWalkable, segmentWalkable, SPAWN } from '../shared/world';
 
 describe('caminhos e passagens do cinema', () => {

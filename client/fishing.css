@@ -20,3 +20,4 @@
 @media(max-height:760px){.fishing-water{height:239px}}
 @media(max-width:800px){.fishing-invite{left:50%;top:70%}.fishing-dialog .arcade-layout{grid-template-columns:1fr}.fishing-dialog .arcade-ranking{border-left:0;border-top:1px solid #dbe1c8;padding:12px 0 0}}
 @media(prefers-reduced-motion:reduce){.fishing-water *,.fishing-water::before{animation:none!important}}
+.fishing-invite[data-map-id="lagoa"]{left:50%;top:66%}

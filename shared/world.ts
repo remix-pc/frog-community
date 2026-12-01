@@ -1,6 +1,7 @@
 import { mapKind, type MapId, type MapKind, type Point } from './protocol.js';
-import { onTocaFloor } from './toca.js';
-import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES } from './cinema.js';
+import { isTocaMap, onTocaFloor } from './toca.js';
+import { cinemaWalkable } from './cinema.js';
+import { inEllipse, ROOM_IDS, ROOM_WALKABLE } from './rooms.js';
 import { ARCADE } from './arcade.js';
 import { FIREFLY } from './firefly.js';
 import { SHOP } from './shop.js';
@@ -22,16 +23,16 @@ export const LAMPS = [
   { x: 250, y: 400 }, { x: 550, y: 180 }, { x: 690, y: 440 },
   { x: 840, y: 650 }, { x: 1150, y: 420 }, { x: 500, y: 700 }
 ];
-export const inEllipse = (p: Point, x: number, y: number, rx: number, ry: number) => ((p.x - x) / rx) ** 2 + ((p.y - y) / ry) ** 2 <= 1;
+export { inEllipse };
 export function isWalkable(p: Point, mapId: MapId = 'plaza'): boolean {
-  if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 30 || p.y < 100 || p.x > 1170 || p.y > 770) return false;
-  if (mapId.startsWith('toca:')) return onTocaFloor(p);
-  if (mapId === 'cinema') {
-    if (Math.abs(p.x - CINEMA_SCREEN.x) < CINEMA_SCREEN.width / 2 + 20 && p.y < CINEMA_SCREEN.y + 25) return false;
-    if (CINEMA_SEATS.some(s => Math.abs(p.x - s.x) < 35 && Math.abs(p.y - s.y) < 21)) return false;
-    if (CINEMA_TREES.some(t => inEllipse(p, t.x, t.y, 36 * t.scale, 25 * t.scale))) return false;
-    return !CINEMA_LAMPS.some(l => Math.hypot(p.x - l.x, p.y - l.y) < 13);
-  }
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 30 || p.y < 100 || p.x > 1170 || p.y > 770) return false;
+  if (isTocaMap(mapId)) return onTocaFloor(p);
+  if (mapId === 'cinema') return cinemaWalkable(p);
+  const room = ROOM_WALKABLE[mapId];
+  if (room) return room(p);
+  return plazaWalkable(p);
+}
+function plazaWalkable(p: Point): boolean {
   if (Math.abs(p.x - ARCADE.x) < 48 && Math.abs(p.y - ARCADE.y) < 28) return false;
   if (Math.abs(p.x - FIREFLY.x) < 30 && Math.abs(p.y - FIREFLY.y) < 16) return false;
   if (Math.abs(p.x - SHOP.x) < 62 && Math.abs(p.y - SHOP.y) < 26) return false;
@@ -51,7 +52,7 @@ const COLS = WORLD.width / WORLD.cell;
 const ROWS = WORLD.height / WORLD.cell;
 const center = (i: number): Point => ({ x: (i % COLS) * WORLD.cell + 10, y: Math.floor(i / COLS) * WORLD.cell + 10 });
 // Every burrow shares the same room, so one grid serves all of them.
-const grids = Object.fromEntries((['plaza', 'cinema', 'toca:'] as const).map(mapId => [mapKind(mapId), Array.from({ length: COLS * ROWS }, (_, i) => isWalkable(center(i), mapId))])) as Record<MapKind, boolean[]>;
+const grids = Object.fromEntries(([...ROOM_IDS, 'toca:'] as const).map(mapId => [mapKind(mapId), Array.from({ length: COLS * ROWS }, (_, i) => isWalkable(center(i), mapId))])) as Record<MapKind, boolean[]>;
 function nearest(p: Point, mapId: MapId): number {
   const walkable = grids[mapKind(mapId)];
   let best = -1, distance = Infinity;

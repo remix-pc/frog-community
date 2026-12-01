@@ -11,6 +11,9 @@ import { EmoteUI } from './emotes';
 import { MUD } from '../shared/mud';
 import { appearanceItem, PETS, type PetId } from '../shared/shop';
 import { ShopUI } from './shop';
+import { ROOM_INFO } from '../shared/rooms';
+import { GOLDEN_FLIES, GOLDEN_FLY } from '../shared/forest';
+import { CardsUI } from './cards';
 import { FriendsUI } from './friends';
 import { TocaUI } from './toca';
 import { isNightInSaoPaulo } from './time';
@@ -93,7 +96,13 @@ let toastTimer: ReturnType<typeof setTimeout>;
 const arcade = new ArcadeUI(socket, controls);
 const firefly: FireflyUI = new FireflyUI(socket, controls, (): boolean => !arcade.active && !dialogOpen());
 const fishing: FishingUI = new FishingUI(socket, controls, (): boolean => !arcade.active && !firefly.active && !dialogOpen());
-const inGame = (): boolean => arcade.active || firefly.active || fishing.active;
+const cards: CardsUI = new CardsUI(socket, {
+  toast, changed: () => controls(), ready: () => joined && socket.connected && !arcade.active && !firefly.active && !fishing.active,
+  flies: () => wallet.available ? wallet.flies : null,
+  // A duel can start while another window is open (someone sat at the table); it takes over.
+  beforeDuel: () => { closeAppearance(); shop.close(); setAiming(false); }
+});
+const inGame = (): boolean => arcade.active || firefly.active || fishing.active || cards.active;
 const appearanceDialog = el<HTMLDialogElement>('appearance-dialog');
 const emotes = new EmoteUI(socket, () => joined && socket.connected && !inGame() && !dialogOpen());
 el('customize-button').before(emotes.button);
@@ -115,7 +124,7 @@ function renderWallet() {
 }
 socket.on('wallet:state', next => {
   const gained = wallet.available && next.available ? next.flies - wallet.flies : 0;
-  wallet = next; renderWallet();
+  wallet = next; renderWallet(); cards.renderCollection();
   if (gained > 0) { walletPill.classList.remove('gain'); void walletPill.offsetWidth; walletPill.classList.add('gain'); }
 });
 let aiming = false;
@@ -153,8 +162,9 @@ const shop: ShopUI = new ShopUI(socket, {
 });
 const selfPet = () => players.find(p => p.id === selfId)?.pet ?? null;
 mudButton.after(shop.button);
-const dialogOpen = (): boolean => appearanceDialog.open || shop.active;
-const friends = new FriendsUI(socket, { toast, ready: () => joined && socket.connected }, el('friends-list'), el('friends-count'));
+shop.button.after(cards.button);
+const dialogOpen = (): boolean => appearanceDialog.open || shop.active || cards.collectionOpen;
+const friends = new FriendsUI(socket, { toast, ready: () => joined && socket.connected, challenge: nickname => cards.challenge(nickname) }, el('friends-list'), el('friends-count'));
 friends.onChange = () => renderPeople();
 const toca = new TocaUI(socket, scene, { toast, ready: () => joined && socket.connected && !inGame() && !dialogOpen(), wallet: () => wallet, nickname: () => profile?.nickname ?? null, changed: () => controls() });
 shop.button.after(toca.homeButton, toca.decorateButton);
@@ -274,6 +284,7 @@ function controls() {
   emotes.setEnabled(ready && !inGame() && !dialogOpen());
   mudButton.disabled = !ready || inGame() || dialogOpen();
   shop.setEnabled(ready && !inGame() && !appearanceDialog.open);
+  cards.setEnabled(ready && !inGame() && !appearanceDialog.open && !shop.active);
   toca.refresh();
   if (mudButton.disabled && aiming) setAiming(false);
   if (!joined) wallet = { available: false, flies: 0, inventory: [] };
@@ -320,12 +331,12 @@ function renderPeople() {
 // Every label that changes with the map, in one place.
 function placeOf(state: WorldState) {
   const kind = mapKind(state.mapId);
-  if (kind === 'cinema') return { kind, name: 'Cinema do Brejo', at: 'no cinema', to: 'o cinema', tab: 'No cinema ', chat: 'Converse com os sapos do cinema…' };
   if (kind === 'toca') {
     const owner = state.toca?.owner ?? '', own = !!profile && owner === profile.nickname;
-    return { kind, name: own ? 'Sua toca' : `Toca de ${owner}`, at: own ? 'na sua toca' : `na toca de ${owner}`, to: 'a toca', tab: 'Na toca ', chat: 'Converse com quem está na toca…' };
+    return { kind, name: own ? 'Sua toca' : `Toca de ${owner}`, at: own ? 'na sua toca' : `na toca de ${owner}`, to: 'a toca', tab: 'Na toca ', chat: 'Converse com quem está na toca…', subtitle: 'UM CANTINHO SÓ SEU' };
   }
-  return { kind, name: 'Praça do Brejo', at: 'na praça', to: 'a praça', tab: 'Na praça ', chat: 'Fale com os sapos da praça…' };
+  const info = ROOM_INFO[kind];
+  return { kind, name: info.name, at: info.at, to: info.to, tab: info.tab, chat: info.chat, subtitle: info.subtitle };
 }
 function applyWorld(state: WorldState) {
   currentMap = state.mapId;
@@ -339,21 +350,25 @@ function applyWorld(state: WorldState) {
   const cinema = place.kind === 'cinema', name = place.name;
   const panel = document.querySelector<HTMLElement>('.world-panel')!;
   panel.dataset.mapId = currentMap; panel.dataset.mapKind = place.kind;
-  panel.setAttribute('aria-label', `${name}: clique no chão para andar${cinema ? ' ou em uma cadeira para sentar' : ''}`);
+  const seats = place.kind === 'cinema' || place.kind === 'dojo' || place.kind === 'cafe';
+  panel.setAttribute('aria-label', `${name}: clique no chão para andar${seats ? ' ou em um lugar para sentar' : ''}`);
   document.querySelector('.location-card h1')!.textContent = name;
-  document.querySelector('.location-card small')!.textContent = place.kind === 'toca' ? 'UM CANTINHO SÓ SEU' : 'SEU PONTO DE ENCONTRO';
+  document.querySelector('.location-card small')!.textContent = place.subtitle;
   document.querySelector('.live-dot')!.setAttribute('title', `${name} online`);
   // Preserve the count element and its identity when changing the tab label.
   const peopleLabel = [...el('people-tab').childNodes].find(node => node.nodeType === Node.TEXT_NODE);
   if (peopleLabel) peopleLabel.textContent = place.tab;
   document.querySelector('label[for="message-input"]')!.textContent = `Mensagem para ${place.to}`;
   el<HTMLTextAreaElement>('message-input').placeholder = place.chat;
-  el('game-chat').setAttribute('aria-label', `Chat ${place.kind === 'plaza' ? 'dentro da praça' : place.kind === 'cinema' ? 'dentro do cinema' : 'dentro da toca'}`);
+  el('game-chat').setAttribute('aria-label', `Chat ${place.at}`);
   el('self-detail').textContent = `De boa ${place.at}`;
   el('leave-button').setAttribute('aria-label', `Sair d${place.to}`);
   el('leave-button').title = `Sair d${place.to}`;
   document.querySelector('.world-help')!.innerHTML = cinema
     ? 'Clique em uma cadeira para sentar<span class="help-separator"></span>No chão para levantar'
+    : place.kind === 'dojo' ? 'Sente numa almofada para duelar<span class="help-separator"></span>Quem sentar à frente vira seu rival'
+    : place.kind === 'floresta' ? '<span class="mouse-icon"></span>Explore a trilha<span class="help-separator"></span>Ache as moscas douradas escondidas'
+    : place.kind === 'cafe' ? 'Clique numa cadeira para sentar<span class="help-separator"></span><kbd>Enter</kbd> para conversar'
     : place.kind === 'toca' ? '<span class="mouse-icon"></span>Clique no chão para andar<span class="help-separator"></span>A porta embaixo leva à praça'
     : '<span class="mouse-icon"></span>Clique no chão para explorar<span class="help-separator"></span><kbd>Enter</kbd> para conversar<span class="help-separator"></span><kbd>E</kbd> emotes';
   renderMessages(); renderPeople(); controls();
@@ -416,15 +431,15 @@ el('leave-button').onclick = () => {
   closeAppearance();
   arcade.reset();
   firefly.reset(); fishing.reset(); shop.reset();
-  socket.emit('player:leave'); profile = null; selfId = ''; joined = false; players = []; messages = []; muted.clear(); friends.reset(); scene.setSelf(''); scene.setPlayers([]); scene.clearBubbles();
+  socket.emit('player:leave'); profile = null; selfId = ''; joined = false; players = []; messages = []; muted.clear(); friends.reset(); cards.reset(); scene.setSelf(''); scene.setPlayers([]); scene.clearBubbles();
   applyWorld({ mapId: 'plaza', players: [], messages: [] });
   el('entry').hidden = false; document.querySelector('.layout')!.setAttribute('inert', ''); el('self-name').textContent = 'Seu lugar está aqui'; el('self-detail').textContent = 'Escolha um sapo e entre'; el('entry-error').textContent = ''; el<HTMLTextAreaElement>('message-input').value = ''; updateCount(); renderMessages(); renderPeople(); controls(); el('nickname').focus();
 };
 socket.on('connect', () => { status('Conectado ao brejo', true); if (profile) enter(profile); controls(); });
-socket.on('disconnect', () => { savingAppearance = false; closeAppearance(); joined = false; joining = false; arcade.reset(); firefly.reset(); fishing.reset(); shop.reset(); friends.reset(); players = []; scene.setPlayers([]); scene.clearBubbles(); renderPeople(); status('Reconectando…', false); controls(); });
+socket.on('disconnect', () => { savingAppearance = false; closeAppearance(); joined = false; joining = false; arcade.reset(); firefly.reset(); fishing.reset(); shop.reset(); friends.reset(); cards.reset(); players = []; scene.setPlayers([]); scene.clearBubbles(); renderPeople(); status('Reconectando…', false); controls(); });
 socket.on('connect_error', () => { status('Tentando conectar…', false); controls(); });
 socket.on('world:state', state => { if (joined) applyWorld(state); });
-socket.on('world:positions', current => { if (joined) { players = current.filter(p => p.mapId === currentMap); scene.setPlayers(players); const self = players.find(p => p.id === selfId); if (self) { arcade.update(self); firefly.update(self); fishing.update(self); shop.update(self); el('self-detail').textContent = self.seatId ? 'De frente para o telão' : `De boa ${place.at}`; } } });
+socket.on('world:positions', current => { if (joined) { players = current.filter(p => p.mapId === currentMap); scene.setPlayers(players); const self = players.find(p => p.id === selfId); if (self) { arcade.update(self); firefly.update(self); fishing.update(self); shop.update(self); el('self-detail').textContent = self.seatId ? (place.kind === 'cinema' ? 'De frente para o telão' : place.kind === 'dojo' ? 'Esperando um rival na mesa' : `Sentado ${place.at}`) : `De boa ${place.at}`; } } });
 socket.on('player:joined', player => { if (!joined || player.mapId !== currentMap) return; players = [...players.filter(p => p.id !== player.id), player]; scene.setPlayers(players); renderPeople(); toast(`${player.nickname} deu um pulo ${place.at}.`); });
 socket.on('player:appearance', (id, appearance) => {
   players = players.map(player => player.id === id ? { ...player, appearance } : player);
@@ -454,6 +469,11 @@ scene.onThrow = point => {
   socket.emit('mud:throw', point);
 };
 socket.on('mud:thrown', mud => { if (joined) scene.throwMud(mud.from, mud.to); });
+socket.on('forest:found', (found, caught) => {
+  scene.setFoundFlies(found, caught ?? undefined);
+  if (caught) toast(`Você achou uma mosca dourada! +${GOLDEN_FLY.reward} moscas (${found.length} de ${GOLDEN_FLIES.length} hoje)`);
+  else if (found.length === GOLDEN_FLIES.length) toast('Você já achou todas as moscas douradas de hoje. Volte amanhã!');
+});
 const input = el<HTMLTextAreaElement>('message-input');
 function updateCount() { el('message-count').textContent = `${input.value.length} / 200`; }
 input.addEventListener('input', updateCount);

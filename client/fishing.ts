@@ -1,11 +1,12 @@
 import type { Socket } from 'socket.io-client';
 import type { ClientEvents, Player, ServerEvents } from '../shared/protocol';
 import { ArcadeProximity, type ArcadeRanking } from '../shared/arcade';
-import { FISH, FISHING, type FishingState } from '../shared/fishing';
+import { FISH, FISHING, fishingSpotIn, type FishingSpot, type FishingState } from '../shared/fishing';
 import { earnedFliesText as earned } from '../shared/frogs';
 import './fishing.css';
 
 export class FishingUI {
+  private spot: FishingSpot | undefined;
   private proximity = new ArcadeProximity(FISHING);
   private dialog = document.createElement('dialog');
   private prompt = document.createElement('section');
@@ -58,7 +59,9 @@ export class FishingUI {
   private get<T extends HTMLElement = HTMLElement>(selector: string) { return this.dialog.querySelector<T>(selector)!; }
   get active() { return this.dialog.open; }
   update(player: Player) {
-    if (player.mapId !== 'plaza') { this.proximity.reset(); this.prompt.hidden = true; return; }
+    const spot = fishingSpotIn(player.mapId);
+    if (!spot) { this.proximity.reset(); this.prompt.hidden = true; return; }
+    if (spot !== this.spot) { this.spot = spot; this.proximity = new ArcadeProximity(spot); this.prompt.dataset.mapId = spot.mapId; }
     if (this.active) return;
     const action = this.proximity.update(player);
     if (action === 'open') this.prompt.hidden = false;

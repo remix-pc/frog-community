@@ -91,6 +91,30 @@ Clique em uma cadeira para caminhar até ela e sentar de frente para o telão. A
 
 Cada mapa tem seus próprios participantes, balões e histórico das últimas 50 mensagens. Ao mudar de espaço, você passa a conversar com quem está naquele local. O cinema acompanha o mesmo ciclo de dia e noite, mantendo a estrutura do telão iluminada. Os fliperamas continuam na praça; reconectar retorna à praça, sem guardar mapa ou assento.
 
+## Novos lugares para explorar
+
+Placas de madeira nas bordas da praça mostram para onde cada caminho leva. Todo lugar tem uma saída de volta para a praça, com chat e lista de participantes próprios.
+
+- **Dojo do Brejo** (caminho no alto, à direita do cinema): quatro mesas de cartas, cada uma com duas almofadas. É a casa das Cartas do Brejo.
+- **Lagoa Grande** (saída à direita): praia de areia em volta de um lago com um segundo píer. A pescaria funciona igual à da praça.
+- **Trilha da Floresta** (saída à esquerda): mata fechada com cinco moscas douradas escondidas. Passe por cima de uma para ganhar 2 moscas; cada uma paga uma vez por dia (o dia vira à meia-noite de São Paulo).
+- **Café do Brejo** (saída embaixo): mesinhas com cadeiras para sentar e conversar.
+
+## Cartas do Brejo
+
+Um duelo de cartas para dois sapos. Em cada rodada os dois escolhem uma carta em segredo e elas são reveladas juntas:
+
+- **Água 💧 vence Fogo 🔥**, **Fogo 🔥 vence Planta 🌿** e **Planta 🌿 vence Água 💧**.
+- Com o mesmo elemento, vence o número maior; números iguais empatam.
+- Quem vence a rodada guarda a carta. Ganha a partida quem juntar **três cartas de elementos diferentes** ou **três do mesmo elemento**.
+- Cada rodada tem 20 segundos; quem não escolher recebe uma carta ao acaso. Depois de 25 rodadas sem vencedor, dá empate.
+
+Para jogar, sente numa almofada do Dojo: quando outro sapo sentar do outro lado da mesma mesa, o duelo começa. Também dá para desafiar um amigo online pelo botão ⚔ na lista de amigos, de onde ele estiver. Desistir ou sair do brejo conta como derrota.
+
+Vitória vale 10 moscas, empate 5 e derrota 3. Só os 10 primeiros duelos de cada sapo por dia pagam moscas.
+
+Todo sapo começa com 15 cartas. O botão 🃏 abre sua coleção (33 cartas no total) e vende pacotes de 3 cartas surpresa por 25 moscas; cada carta repetida volta como 5 moscas. A coleção fica salva com o apelido.
+
 ## Arquitetura e limites
 
 - `client/`: Phaser desenha a praça e anima os sapos; HTML/CSS formam a interface acessível de entrada e conversa. Arte SVG em `client/art.ts`.

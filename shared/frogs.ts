@@ -1,6 +1,7 @@
 // Everything a frog keeps between visits. There are no accounts: data belongs to the nickname.
 export type Furniture = { id: string; itemId: string; x: number; y: number };
-export type FrogRecord = { nickname: string; flies: number; inventory: string[]; pet: string | null; friends: string[]; toca: Furniture[] };
+// `cards` and `forest` came later: older records simply lack them.
+export type FrogRecord = { nickname: string; flies: number; inventory: string[]; pet: string | null; friends: string[]; toca: Furniture[]; cards?: string[]; forest?: { day: string; found: string[] } };
 export type Wallet = { available: boolean; flies: number; inventory: string[] };
 
 export const fliesForScore = (score: number) => Math.max(0, Math.floor(score / 10));
@@ -23,10 +24,16 @@ export function parseFrogRecord(value: unknown): FrogRecord | null {
   if (!strings(item.inventory, ID) || !strings(item.friends, NICKNAME)) return null;
   if (item.pet !== null && (typeof item.pet !== 'string' || !ID.test(item.pet))) return null;
   if (!Array.isArray(item.toca) || !item.toca.every(isFurniture)) return null;
-  return {
+  if (item.cards !== undefined && !strings(item.cards, ID)) return null;
+  const forest = item.forest as Record<string, unknown> | undefined;
+  if (forest !== undefined && (!forest || typeof forest !== 'object' || typeof forest.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(forest.day) || !strings(forest.found, ID))) return null;
+  const record: FrogRecord = {
     nickname: item.nickname, flies: item.flies as number, inventory: [...item.inventory as string[]], pet: item.pet as string | null,
     friends: [...item.friends as string[]], toca: (item.toca as Furniture[]).map(({ id, itemId, x, y }) => ({ id, itemId, x, y }))
   };
+  if (item.cards !== undefined) record.cards = [...item.cards as string[]];
+  if (forest !== undefined) record.forest = { day: forest.day as string, found: [...forest.found as string[]] };
+  return record;
 }
 export function earnedFliesText(score: number) {
   const flies = fliesForScore(score);

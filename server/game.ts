@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { Server } from 'socket.io';
 import { EMOTE_COOLDOWN, parseAction, parseAppearance, parseEmote, parseMessage, parseProfile, WAVE_DURATION, type ClientEvents, type ServerEvents, type Player, type Point, type ChatMessage, type MapId, type WorldState } from '../shared/protocol.js';
 import { findPath, isWalkable, SPAWN, WORLD } from '../shared/world.js';
-import { atPortal, CINEMA_SEATS, portalOf } from '../shared/cinema.js';
+import { portalAt, ROOM_IDS, ROOM_INFO, seatOf } from '../shared/rooms.js';
 import { isTocaMap, parseLayout, TOCA, tocaMapId } from '../shared/toca.js';
 import { ARCADE, arcadeDistance, nicknameKey } from '../shared/arcade.js';
 import { FIREFLY } from '../shared/firefly.js';
@@ -14,18 +14,22 @@ import { ArcadeRound, ArcadeScoreStore } from './arcade.js';
 import { FireflyRound } from './firefly.js';
 import { FrogStore } from './frog-store.js';
 import { FishingRound } from './fishing.js';
-import { FISHING } from '../shared/fishing.js';
+import { fishingSpotIn } from '../shared/fishing.js';
 import { canWear, ownsPet, parsePet, PETS, shopItem, wearableOnly } from '../shared/shop.js';
 import { fliesForScore, MAX_FRIENDS, walletOf } from '../shared/frogs.js';
+import { CARD_MATCH, collectionOf, PACK, parseCardPlay, CARDS, sortCards } from '../shared/cards.js';
+import { forestDay, foundToday, GOLDEN_FLY, goldenFlyAt } from '../shared/forest.js';
+import { CardMatch } from './cards.js';
+import { dojoTableOf } from '../shared/rooms.js';
 
-export function createGameServer(options: { scorePath?: string; frogPath?: string; arcadeNow?: () => number } = {}) {
+export function createGameServer(options: { scorePath?: string; frogPath?: string; arcadeNow?: () => number; cardsNow?: () => number; cardsRng?: () => number } = {}) {
   const app = express();
   const http = createServer(app);
   const io = new Server<ClientEvents, ServerEvents>(http, { maxHttpBufferSize: 8192 });
   const players = new Map<string, Player>();
   const paths = new Map<string, Point[]>();
   // Burrow histories exist only while someone is inside.
-  const histories = new Map<MapId, ChatMessage[]>([['plaza', []], ['cinema', []]]);
+  const histories = new Map<MapId, ChatMessage[]>(ROOM_IDS.map(id => [id, []]));
   const tocaOwnerNames = new Map<MapId, string>();
   const pendingFriends = new Map<string, Set<string>>();
   // Includes both occupied seats and reservations made while walking to a seat.
@@ -46,7 +50,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
   const online = (nickname: string) => [...players.values()].find(p => nicknameKey(p.nickname) === nicknameKey(nickname));
   const friendsOf = (nickname: string) => frogs.peek(nickname)?.friends ?? [];
   const areFriends = (a: string, b: string) => friendsOf(a).some(name => nicknameKey(name) === nicknameKey(b));
-  const placeLabel = (mapId: MapId) => mapId === 'plaza' ? 'Na praça' : mapId === 'cinema' ? 'No cinema' : `Na toca de ${tocaOwnerNames.get(mapId) ?? 'alguém'}`;
+  const placeLabel = (mapId: MapId) => isTocaMap(mapId) ? `Na toca de ${tocaOwnerNames.get(mapId) ?? 'alguém'}` : ROOM_INFO[mapId].where;
   const sendFriends = (player: Player) => io.to(player.id).emit('friends:state', friendsOf(player.nickname).map(name => {
     const friend = online(name);
     return { nickname: friend?.nickname ?? name, online: !!friend, place: friend ? placeLabel(friend.mapId) : null };
@@ -62,7 +66,8 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
   const rounds = new Map<string, ArcadeRound>();
   const fireflyRounds = new Map<string, FireflyRound>();
   const fishingRounds = new Map<string, FishingRound>();
-  const playing = (id: string) => rounds.has(id) || fireflyRounds.has(id) || fishingRounds.has(id);
+  const cardMatches = new Map<string, CardMatch>();
+  const playing = (id: string) => rounds.has(id) || fireflyRounds.has(id) || fishingRounds.has(id) || cardMatches.has(id);
   const scores = new ArcadeScoreStore(options.scorePath);
   const frogs = new FrogStore(options.frogPath);
   const sendWallet = async (player: Player) => {
@@ -96,6 +101,70 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     io.to(id).emit('fishing:state', round.snapshot());
     reward(players.get(id), round.score);
   };
+  // --- Cartas do Brejo ---
+  const cardInvites = new Map<string, Set<string>>();
+  const rewardedDuels = new Map<string, { day: string; count: number }>();
+  const cardsNow = options.cardsNow ?? Date.now;
+  const sendCards = (match: CardMatch) => { for (const id of match.playerIds) io.to(id).emit('cards:state', match.view(id)); };
+  const startCardMatch = (a: Player, b: Player) => {
+    for (const player of [a, b]) {
+      paths.delete(player.id); player.moving = false; player.action = null; waveEnds.delete(player.id);
+      cardInvites.delete(player.id);
+      for (const requests of cardInvites.values()) requests.delete(player.id);
+    }
+    const duelist = (p: Player) => ({ id: p.id, nickname: p.nickname, collection: collectionOf(frogs.peek(p.nickname) ?? {}) });
+    const match = new CardMatch(duelist(a), duelist(b), cardsNow, options.cardsRng);
+    cardMatches.set(a.id, match); cardMatches.set(b.id, match);
+    sendCards(match);
+  };
+  // Duels pay a few flies, but only the first ones each day, so two friends cannot farm forever.
+  const duelReward = (nickname: string, flies: number) => {
+    const day = forestDay(cardsNow()), key = nicknameKey(nickname), entry = rewardedDuels.get(key);
+    const count = entry?.day === day ? entry.count : 0;
+    if (count >= CARD_MATCH.rewardedPerDay) return 0;
+    rewardedDuels.set(key, { day, count: count + 1 });
+    return flies;
+  };
+  const finishCardMatch = (match: CardMatch, leaver?: string) => {
+    if (!match.over) return;
+    match.playerIds.forEach((id, index) => {
+      if (cardMatches.get(id) === match) cardMatches.delete(id);
+      const player = players.get(id);
+      if (!player || id === leaver) { match.rewards[index] = 0; return; }
+      const base = match.winner === null ? CARD_MATCH.drawReward : match.winner === index ? CARD_MATCH.winReward : CARD_MATCH.loseReward;
+      const flies = match.reason === 'forfeit' && match.winner !== index ? 0 : duelReward(player.nickname, base);
+      match.rewards[index] = flies;
+      if (flies) void frogs.update(player.nickname, record => ({ ...record, flies: record.flies + flies })).then(() => sendWallet(player));
+      // Duelists stand up from the dojo cushions so the table frees for the next pair.
+      if (player.seatId && dojoTableOf(player.seatId)) releaseSeat(player);
+    });
+    sendCards(match);
+  };
+  const tryDojoTable = (player: Player) => {
+    const table = player.seatId ? dojoTableOf(player.seatId) : undefined;
+    if (!table || playing(player.id)) return;
+    const rival = [...players.values()].find(p => p !== player && p.mapId === 'dojo' && p.seatId && table.includes(p.seatId) && !playing(p.id));
+    if (rival) startCardMatch(rival, player);
+  };
+  // --- Golden flies on the forest trail ---
+  const collecting = new Set<string>();
+  const collectGoldenFly = (player: Player) => {
+    const fly = goldenFlyAt(player);
+    if (!fly || !frogs.available) return;
+    const day = forestDay(), key = `${nicknameKey(player.nickname)}:${fly.id}`;
+    if (collecting.has(key) || foundToday(frogs.peek(player.nickname)?.forest, day).includes(fly.id)) return;
+    collecting.add(key);
+    void frogs.update(player.nickname, record => {
+      const found = foundToday(record.forest, day);
+      if (found.includes(fly.id)) return 'Você já achou essa mosca hoje.';
+      return { ...record, flies: record.flies + GOLDEN_FLY.reward, forest: { day, found: [...found, fly.id] } };
+    }).then(result => {
+      collecting.delete(key);
+      if (!result.ok || players.get(player.id) !== player) return;
+      io.to(player.id).emit('forest:found', result.record.forest!.found, fly.id);
+      void sendWallet(player);
+    });
+  };
   const moveTo = (player: Player, destination: MapId, at: Point) => {
     const socket = io.sockets.sockets.get(player.id);
     if (!socket) return;
@@ -111,6 +180,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     if (!histories.has(destination)) histories.set(destination, []);
     void socket.join(destination);
     socket.emit('world:state', snapshot(destination));
+    if (destination === 'floresta') socket.emit('forest:found', foundToday(frogs.peek(player.nickname)?.forest, forestDay()), null);
     socket.to(destination).emit('player:joined', player);
     notifyFriendsOf(player);
   };
@@ -135,6 +205,10 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       rounds.delete(socket.id);
       fireflyRounds.delete(socket.id);
       fishingRounds.delete(socket.id);
+      const duel = cardMatches.get(socket.id);
+      if (duel?.forfeit(socket.id)) finishCardMatch(duel, socket.id);
+      cardInvites.delete(socket.id);
+      for (const requests of cardInvites.values()) requests.delete(socket.id);
       paths.delete(socket.id);
       waveEnds.delete(socket.id);
       pendingFriends.delete(socket.id);
@@ -324,17 +398,17 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     socket.on('player:sit', (seatId, reply) => {
       if (typeof reply !== 'function') return;
       const player = players.get(socket.id);
-      if (!player || player.mapId !== 'cinema') return reply({ ok: false, error: 'Entre no cinema para sentar.' });
+      if (!player) return reply({ ok: false, error: 'Entre no brejo para sentar.' });
       if (playing(socket.id)) return reply({ ok: false, error: 'Termine a partida antes de sentar.' });
-      const seat = CINEMA_SEATS.find(s => s.id === seatId);
-      if (!seat) return reply({ ok: false, error: 'Escolha uma cadeira do cinema.' });
+      const seat = seatOf(player.mapId, seatId);
+      if (!seat) return reply({ ok: false, error: player.mapId === 'cinema' ? 'Escolha uma cadeira do cinema.' : 'Escolha um lugar para sentar aqui.' });
       const owner = seatOwners.get(seat.id);
       if (owner && owner !== player.id) return reply({ ok: false, error: 'Essa cadeira já está ocupada ou reservada.' });
       if (player.seatId === seat.id || pendingSeats.get(player.id) === seat.id) return reply({ ok: true, data: undefined });
       const now = Date.now();
       if (now - lastMove < 80) return reply({ ok: false, error: 'Aguarde um instante para escolher outra cadeira.' });
       lastMove = now;
-      const path = findPath(player, seat.access, 'cinema');
+      const path = findPath(player, seat.access, player.mapId);
       if (!path) return reply({ ok: false, error: 'Não foi possível chegar a essa cadeira.' });
       releaseSeat(player);
       player.action = null;
@@ -388,7 +462,8 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       if (typeof reply !== 'function') return;
       const player = players.get(socket.id);
       if (playing(socket.id)) return reply({ ok: false, error: 'Você já está jogando.' });
-      if (!player || player.mapId !== 'plaza' || arcadeDistance(player, FISHING) > FISHING.enterRadius) return reply({ ok: false, error: 'Chegue perto do píer para pescar.' });
+      const spot = player && fishingSpotIn(player.mapId);
+      if (!player || !spot || arcadeDistance(player, spot) > spot.enterRadius) return reply({ ok: false, error: 'Chegue perto do píer para pescar.' });
       paths.delete(socket.id); player.moving = false; player.action = null;
       const round = new FishingRound(options.arcadeNow); fishingRounds.set(socket.id, round);
       reply({ ok: true, data: round.snapshot() });
@@ -406,6 +481,72 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       reply({ ok: true, data: round.snapshot() });
     });
     socket.on('fishing:leave', () => { fishingRounds.delete(socket.id); });
+    socket.on('cards:collection', reply => {
+      if (typeof reply !== 'function') return;
+      const player = players.get(socket.id);
+      if (!player) return reply({ ok: false, error: 'Entre no brejo para ver suas cartas.' });
+      void frogs.get(player.nickname).then(record => reply({ ok: true, data: sortCards(collectionOf(record)) }));
+    });
+    socket.on('cards:buyPack', reply => {
+      if (typeof reply !== 'function') return;
+      const player = players.get(socket.id);
+      if (!player) return reply({ ok: false, error: 'Entre no brejo para comprar cartas.' });
+      const rng = options.cardsRng ?? Math.random;
+      let got: string[] = [], refund = 0;
+      void frogs.update(player.nickname, record => {
+        const missing = PACK.price - record.flies;
+        if (missing > 0) return `Faltam ${missing} ${missing === 1 ? 'mosca' : 'moscas'} para comprar um pacote de cartas.`;
+        const owned = collectionOf(record);
+        got = Array.from({ length: PACK.size }, () => CARDS[Math.floor(rng() * CARDS.length)].id);
+        const fresh = [...new Set(got)].filter(id => !owned.includes(id));
+        // Repeated cards turn back into a few flies.
+        refund = (got.length - fresh.length) * PACK.duplicateRefund;
+        return { ...record, flies: record.flies - PACK.price + refund, cards: [...owned, ...fresh] };
+      }).then(result => {
+        if (!result.ok) return reply(result);
+        const wallet = walletOf(result.record);
+        reply({ ok: true, data: { got, refund, collection: sortCards(collectionOf(result.record)), wallet } });
+        if (players.get(socket.id) === player) socket.emit('wallet:state', wallet);
+      });
+    });
+    socket.on('cards:invite', (nickname, reply) => {
+      if (typeof reply !== 'function') return;
+      const player = players.get(socket.id), target = typeof nickname === 'string' ? online(nickname) : undefined;
+      if (!player) return reply({ ok: false, error: 'Entre no brejo primeiro.' });
+      if (!target || target === player || !areFriends(player.nickname, target.nickname)) return reply({ ok: false, error: 'Esse amigo não está online.' });
+      if (playing(player.id)) return reply({ ok: false, error: 'Termine a partida antes de desafiar alguém.' });
+      if (playing(target.id)) return reply({ ok: false, error: `${target.nickname} está no meio de uma partida.` });
+      // Two frogs challenging each other start right away.
+      if (cardInvites.get(player.id)?.delete(target.id)) { startCardMatch(target, player); return reply({ ok: true, data: undefined }); }
+      const requests = cardInvites.get(target.id) ?? new Set<string>();
+      if (requests.has(player.id)) return reply({ ok: false, error: 'Desafio já enviado. Aguarde a resposta.' });
+      cardInvites.set(target.id, requests.add(player.id));
+      io.to(target.id).emit('cards:invited', { id: player.id, nickname: player.nickname });
+      reply({ ok: true, data: undefined });
+    });
+    socket.on('cards:respond', (fromId, accept, reply) => {
+      if (typeof reply !== 'function') return;
+      const player = players.get(socket.id), from = typeof fromId === 'string' ? players.get(fromId) : undefined;
+      if (!player || !from || !cardInvites.get(player.id)?.delete(from.id)) return reply({ ok: false, error: 'Esse desafio expirou.' });
+      if (accept !== true) { io.to(from.id).emit('cards:declined', player.nickname); return reply({ ok: true, data: undefined }); }
+      if (playing(player.id)) return reply({ ok: false, error: 'Termine a partida antes de aceitar.' });
+      if (playing(from.id)) return reply({ ok: false, error: `${from.nickname} já começou outra partida.` });
+      startCardMatch(from, player);
+      reply({ ok: true, data: undefined });
+    });
+    socket.on('cards:play', (input, reply) => {
+      if (typeof reply !== 'function') return;
+      const match = cardMatches.get(socket.id), play = parseCardPlay(input);
+      if (!match) return reply({ ok: false, error: 'Esta partida já terminou.' });
+      if (!play || play.id !== match.id || !match.play(socket.id, play.index)) return reply({ ok: false, error: 'Aguarde a próxima rodada.' });
+      if (match.over) finishCardMatch(match);
+      else for (const id of match.playerIds) if (id !== socket.id) io.to(id).emit('cards:state', match.view(id));
+      reply({ ok: true, data: match.view(socket.id) });
+    });
+    socket.on('cards:forfeit', () => {
+      const match = cardMatches.get(socket.id);
+      if (match?.forfeit(socket.id)) finishCardMatch(match, socket.id);
+    });
     socket.on('arcade:ranking', reply => {
       const player = players.get(socket.id);
       if (typeof reply !== 'function') return;
@@ -433,6 +574,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
   let previous = performance.now();
   const timer = setInterval(() => {
     for (const [id, round] of rounds) { round.expire(); finishRound(id, round); }
+    for (const match of new Set(cardMatches.values())) if (match.advance()) { if (match.over) finishCardMatch(match); else sendCards(match); }
     for (const [id, round] of fishingRounds) {
       if (round.advance()) {
         if (round.status === 'playing') io.to(id).emit('fishing:state', round.snapshot());
@@ -452,6 +594,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       const player = players.get(id);
       if (player?.action === 'wave') player.action = null;
     }
+    const seated: Player[] = [];
     for (const player of players.values()) {
       const path = paths.get(player.id);
       let budget = WORLD.speed * delta;
@@ -464,14 +607,15 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       }
       player.moving = !!path?.length;
       if (!player.moving && pendingSeats.has(player.id)) {
-        player.seatId = pendingSeats.get(player.id)!;
+        const seat = seatOf(player.mapId, pendingSeats.get(player.id));
         pendingSeats.delete(player.id);
+        if (seat) { player.seatId = seat.id; if (!seat.theater) player.facing = seat.facing; seated.push(player); }
       }
-      if (atPortal(player, player.mapId) && !playing(player.id)) {
-        const portal = portalOf(player.mapId);
-        moveTo(player, portal.destination, portal.arrival);
-      }
+      const portal = playing(player.id) ? null : portalAt(player, player.mapId);
+      if (portal) moveTo(player, portal.destination, portal.arrival);
+      else if (player.mapId === 'floresta') collectGoldenFly(player);
     }
+    for (const player of seated) tryDojoTable(player);
     for (const mapId of new Set([...players.values()].map(p => p.mapId))) io.to(mapId).emit('world:positions', occupants(mapId));
   }, 100);
   return {
