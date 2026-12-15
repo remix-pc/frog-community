@@ -4,23 +4,29 @@ import type { Furniture } from '../shared/frogs';
 import { FURNITURE, onTocaFloor } from '../shared/toca';
 import { inEllipse, isWalkable, LAMPS, POND, TREES, WORLD } from '../shared/world';
 import { MUD } from '../shared/mud';
-import { arcadeSvg, dataSvg, fireflyConsoleSvg, fishingDockSvg, furnitureSvg, shopStallSvg, tadpoleSvg, tocaGroundSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampGlowSvg, lampSvg, nightOverlaySvg, outfitSvg, treeSvg } from './art';
+import { arcadeSvg, dataSvg, fireflyConsoleSvg, fishingDockSvg, furnitureSvg, shopStallSvg, tadpoleSvg, tocaGroundSvg, frogSvg, glassesSvg, groundSvg, hatSvg, lampSvg, outfitSvg, treeSvg } from './art';
 import { ARCADE } from '../shared/arcade';
 import { FIREFLY } from '../shared/firefly';
 import { fishingSpotIn } from '../shared/fishing';
 import { PETS, SHOP } from '../shared/shop';
 import { CINEMA_LAMPS, CINEMA_SCREEN, CINEMA_SEATS, CINEMA_TREES } from '../shared/cinema';
-import { CAFE, DOJO, FLORESTA, LAGOA, portalsOf, ROOM_PORTALS, seatsOf } from '../shared/rooms';
+import { BIBLIOTECA, CAFE, CAVERNA, DOJO, FLORESTA, JARDIM, LAGOA, onStage, PALCO, portalsOf, ROOM_PORTALS, seatsOf } from '../shared/rooms';
+import type { GardenStages } from '../shared/garden';
+import { NightLighting, type Light } from './lighting';
+import { benchSvg, bibliotecaGroundSvg, cavernaGroundSvg, crystalSvg, flowerBedSvg, fountainSvg, jardimGroundSvg, palcoGroundSvg, readingTableSvg, spotlightSvg, stalagmiteSvg, waterDropSvg } from './more-rooms-art';
 import { GOLDEN_FLIES } from '../shared/forest';
 import { cinemaChairSvg, cinemaGroundSvg, cinemaScreenSvg, seatedCapSvg, seatedFrogSvg, seatedGlassesSvg, seatedOutfitSvg } from './cinema-art';
 import { cafeChairSvg, cafeGroundSvg, cafeTableSvg, cushionSvg, dojoGroundSvg, dojoTableSvg, florestaGroundSvg, goldenFlySvg, lagoaGroundSvg, lanternSvg, logSvg, palmSvg, portalSignSvg, pottedPlantSvg } from './rooms-art';
 
-const GROUNDS: Record<ReturnType<typeof mapKind>, string> = { plaza: 'ground', cinema: 'cinema-ground', toca: 'toca-ground', dojo: 'dojo-ground', lagoa: 'lagoa-ground', floresta: 'floresta-ground', cafe: 'cafe-ground' };
+const GROUNDS: Record<ReturnType<typeof mapKind>, string> = { plaza: 'ground', cinema: 'cinema-ground', toca: 'toca-ground', dojo: 'dojo-ground', lagoa: 'lagoa-ground', floresta: 'floresta-ground', cafe: 'cafe-ground', caverna: 'caverna-ground', jardim: 'jardim-ground', biblioteca: 'biblioteca-ground', palco: 'palco-ground' };
+// Low seats drawn under a sitting frog, per room.
+const SEAT_TEXTURES: Partial<Record<ReturnType<typeof mapKind>, string>> = { dojo: 'cushion', palco: 'cushion', jardim: 'bench', cafe: 'cafe-chair', biblioteca: 'cafe-chair' };
+const LABEL_DEPTH = 2600;
 // Only the cinema shows a seated frog from behind; cushions and café chairs use the grass crouch.
 const theaterSeat = (seatId: string | null) => seatId?.startsWith('seat-') ? seatId : null;
 const SIGN_LABELS = [...new Set(Object.values(ROOM_PORTALS).flat().map(p => p.label))];
 
-type Avatar = { root: Phaser.GameObjects.Container; visual: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse; layers: Record<keyof Appearance, Phaser.GameObjects.Image>; hand: Phaser.GameObjects.Text; pet?: Phaser.GameObjects.Image; rendered: string; target: Player; phase: number };
+type Avatar = { root: Phaser.GameObjects.Container; visual: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse; layers: Record<keyof Appearance, Phaser.GameObjects.Image>; hand: Phaser.GameObjects.Text; pet?: Phaser.GameObjects.Image; spot?: Phaser.GameObjects.Ellipse; rendered: string; target: Player; phase: number };
 export class PlazaScene extends Phaser.Scene {
   private avatars = new Map<string, Avatar>();
   private pending: Player[] = [];
@@ -32,8 +38,12 @@ export class PlazaScene extends Phaser.Scene {
   private destination?: Phaser.GameObjects.Arc;
   private bubbles = new Map<string, { object: Phaser.GameObjects.Container; expires: number }>();
   private night = false;
-  private nightOverlay?: Phaser.GameObjects.Image;
-  private lampGlows: Phaser.GameObjects.Image[] = [];
+  private lighting = new NightLighting(this);
+  private crystals = new Map<string, { image: Phaser.GameObjects.Image; litUntil: number }>();
+  private caveBloomUntil = 0;
+  private beds = new Map<string, Phaser.GameObjects.Image>();
+  private garden: GardenStages = {};
+  onBookshelf: (index: number) => void = () => {};
   onMove: (point: Point) => void = () => {};
   onSit: (seatId: string) => void = () => {};
   onInvalid: () => void = () => {};
@@ -77,8 +87,18 @@ export class PlazaScene extends Phaser.Scene {
     SIGN_LABELS.forEach(label => this.load.svg(`sign:${label}`, dataSvg(portalSignSvg(label))));
     FURNITURE.forEach(f => this.load.svg(`furniture:${f.id}`, dataSvg(furnitureSvg(f.id))));
     this.load.svg('lamp', dataSvg(lampSvg()));
-    this.load.svg('lamp-glow', dataSvg(lampGlowSvg()));
-    this.load.svg('night-overlay', dataSvg(nightOverlaySvg()));
+    this.load.svg('caverna-ground', dataSvg(cavernaGroundSvg()));
+    this.load.svg('stalagmite', dataSvg(stalagmiteSvg()));
+    CAVERNA.crystals.forEach(c => { this.load.svg(`crystal:${c.id}:off`, dataSvg(crystalSvg(c.color, false))); this.load.svg(`crystal:${c.id}:on`, dataSvg(crystalSvg(c.color, true))); });
+    this.load.svg('jardim-ground', dataSvg(jardimGroundSvg()));
+    this.load.svg('fountain', dataSvg(fountainSvg()));
+    this.load.svg('bench', dataSvg(benchSvg()));
+    this.load.svg('water-drop', dataSvg(waterDropSvg()));
+    for (let stage = 0; stage < 4; stage++) for (let variant = 0; variant < 4; variant++) this.load.svg(`bed:${stage}:${variant}`, dataSvg(flowerBedSvg(stage, variant)));
+    this.load.svg('biblioteca-ground', dataSvg(bibliotecaGroundSvg()));
+    this.load.svg('reading-table', dataSvg(readingTableSvg()));
+    this.load.svg('palco-ground', dataSvg(palcoGroundSvg()));
+    this.load.svg('spotlight', dataSvg(spotlightSvg()));
     this.load.svg('ground', dataSvg(groundSvg()));
     this.load.svg('tree', dataSvg(treeSvg()));
     COLORS.forEach(c => this.load.svg(c.hex, dataSvg(frogSvg(c.hex))));
@@ -139,9 +159,31 @@ export class PlazaScene extends Phaser.Scene {
         CAFE.tables.forEach(t => this.add.image(t.x, t.y + 34, 'cafe-table').setOrigin(0.5, 1).setDepth(t.y));
         CAFE.plants.forEach(p => this.add.image(p.x, p.y + 10, 'potted-plant').setOrigin(0.5, 1).setDepth(p.y));
         break;
+      case 'caverna':
+        CAVERNA.stalagmites.forEach(s => this.add.image(s.x, s.y + 12 * s.scale, 'stalagmite').setOrigin(0.5, 1).setScale(s.scale).setDepth(s.y));
+        this.crystals.clear();
+        for (const c of CAVERNA.crystals) this.crystals.set(c.id, { image: this.add.image(c.x, c.y + 14, `crystal:${c.id}:off`).setOrigin(0.5, 1).setDepth(c.y), litUntil: 0 });
+        this.caveBloomUntil = 0;
+        break;
+      case 'jardim': {
+        const f = JARDIM.fountain;
+        this.add.image(f.x, f.y + f.ry + 20, 'fountain').setOrigin(0.5, 1).setDepth(f.y);
+        lamps = JARDIM.lanterns;
+        this.beds.clear();
+        JARDIM.beds.forEach((b, i) => this.beds.set(b.id, this.add.image(b.x, b.y + 24, this.bedTexture(b.id, i)).setOrigin(0.5, 1).setDepth(b.y)));
+        break;
+      }
+      case 'biblioteca':
+        BIBLIOTECA.tables.forEach(t => this.add.image(t.x, t.y + 34, 'reading-table').setOrigin(0.5, 1).setDepth(t.y));
+        break;
+      case 'palco':
+        PALCO.spotlights.forEach(s => this.add.image(s.x, s.y + 6, 'spotlight').setOrigin(0.5, 1).setFlipX(s.x > 600).setDepth(s.y));
+        break;
     }
-    // Low seats (cushions, café chairs) sit under the frog; theater seats are drawn above.
-    for (const seat of seatsOf(this.mapId)) if (!seat.theater) this.add.image(seat.x, seat.y + 12, kind === 'dojo' ? 'cushion' : 'cafe-chair').setOrigin(0.5, 1).setDepth(seat.y - 20);
+    // Low seats (cushions, chairs, benches) sit under the frog; theater seats are drawn above.
+    const seatTexture = SEAT_TEXTURES[kind] ?? 'cafe-chair';
+    if (kind === 'jardim') JARDIM.benches.forEach(b => this.add.image(b.x, b.y + 14, 'bench').setOrigin(0.5, 1).setDepth(b.y - 20));
+    else for (const seat of seatsOf(this.mapId)) if (!seat.theater) this.add.image(seat.x, seat.y + 12, seatTexture).setOrigin(0.5, 1).setDepth(seat.y - 20);
     const spot = fishingSpotIn(this.mapId);
     if (spot) this.add.image(spot.x, spot.y + 6, 'fishing-dock').setOrigin(0.5, 1).setScale(1.1).setDepth(spot.y - 40);
     if (kind !== 'toca') for (const portal of portalsOf(this.mapId)) {
@@ -153,12 +195,98 @@ export class PlazaScene extends Phaser.Scene {
     trees.forEach(t => this.add.image(t.x, t.y + 17 * t.scale, 'tree').setOrigin(0.5, 1).setScale(t.scale).setDepth(t.y));
     this.focusRing = this.add.ellipse(0, 0, 64, 27).setStrokeStyle(2.5, 0xfff6d7).setVisible(false);
     this.destination = this.add.circle(0, 0, 10).setStrokeStyle(2, 0x54744b).setVisible(false);
-    this.nightOverlay = this.add.image(0, 0, 'night-overlay').setOrigin(0).setDepth(2500).setAlpha(0);
-    this.lampGlows = lamps.map(lamp => this.add.image(lamp.x, lamp.y - 83, 'lamp-glow').setDepth(2501).setAlpha(0));
-    if (kind === 'cinema') this.lampGlows.push(this.add.image(720, 215, 'lamp-glow').setScale(1.8, 1).setDepth(2501).setAlpha(0));
+    this.lighting.build(kind, this.roomLights(), this.night);
     this.game.canvas.dataset.mapId = this.mapId;
     this.game.canvas.dataset.seatId = '';
     this.applyNight(false);
+  }
+  private bedTexture(bedId: string, index = JARDIM.beds.findIndex(b => b.id === bedId)) { return `bed:${this.garden[bedId] ?? 1}:${index % 4}`; }
+  /** The lights that stay put in the current room. Moving ones (frogs, fireflies, crystals) are added each frame. */
+  private roomLights(): Light[] {
+    const lamp = (p: Point, radius = 175): Light[] => [{ x: p.x, y: p.y - 30, radius, intensity: 0.95 }, { x: p.x, y: p.y - 80, radius: 80, intensity: 0.6, glow: 0.75, flicker: true }];
+    switch (mapKind(this.mapId)) {
+      case 'plaza': return LAMPS.flatMap(l => lamp(l));
+      case 'cinema': return [...CINEMA_LAMPS.flatMap(l => lamp(l)), { x: 720, y: 250, radius: 420, intensity: 0.85, color: 0xb8ceff, glow: 0.35 }];
+      case 'dojo': return [{ x: 600, y: 480, radius: 520, intensity: 0.45 }, ...DOJO.lanterns.flatMap(l => [{ x: l.x, y: l.y - 20, radius: 210, intensity: 0.95 }, { x: l.x, y: l.y - 70, radius: 70, glow: 0.8, color: 0xff8a5a, flicker: true }])];
+      case 'lagoa': return [
+        { x: LAGOA.water.x, y: LAGOA.water.y + 20, radius: 300, intensity: 0.55, color: 0xcfdcff, glow: 0.35 },
+        { x: LAGOA.pier.x, y: LAGOA.pier.y + 10, radius: 190, intensity: 0.9 },
+      ];
+      case 'floresta': return FLORESTA.mushrooms.map(m => ({ x: m.x, y: m.y - 6, radius: 85, intensity: 0.75, color: 0x9dffd6, glow: 0.7 }));
+      case 'cafe': return [
+        { x: 600, y: 470, radius: 560, intensity: 0.4 }, { x: 1080, y: 330, radius: 240, intensity: 0.9 },
+        ...CAFE.tables.flatMap(t => [{ x: t.x, y: t.y - 10, radius: 160, intensity: 0.9 }, { x: t.x, y: t.y - 24, radius: 44, glow: 0.8, flicker: true }]),
+      ];
+      case 'toca': return [{ x: 600, y: 520, radius: 420, intensity: 0.5 },
+        ...this.layout.filter(f => f.itemId === 'lamp').flatMap(f => [{ x: f.x, y: f.y - 30, radius: 220, intensity: 1 }, { x: f.x, y: f.y - 70, radius: 70, glow: 0.85, color: 0xfff0a0, flicker: true }])];
+      case 'caverna': return [{ x: 1200, y: 455, radius: 220, intensity: 0.65, color: 0xb8e0a0, glow: 0.25 }, { x: CAVERNA.pool.x, y: CAVERNA.pool.y, radius: 150, intensity: 0.35, color: 0x5fb8c9, glow: 0.4 }];
+      case 'jardim': return [...JARDIM.lanterns.flatMap(l => lamp(l, 160)), { x: JARDIM.fountain.x, y: JARDIM.fountain.y, radius: 200, intensity: 0.6, color: 0xa8e6ff, glow: 0.35 }];
+      case 'biblioteca': return [{ x: 600, y: 470, radius: 560, intensity: 0.35 },
+        ...BIBLIOTECA.tables.flatMap(t => [{ x: t.x, y: t.y - 10, radius: 180, intensity: 0.95 }, { x: t.x + 39, y: t.y - 52, radius: 50, glow: 0.85, flicker: true }])];
+      case 'palco': return [{ x: 600, y: 260, radius: 360, intensity: 0.75, color: 0xffe2a8, glow: 0.25 },
+        ...PALCO.spotlights.map(s => ({ x: s.x + (s.x < 600 ? 14 : -14), y: s.y - 120, radius: 50, glow: 0.9, color: 0xfff3b0 }))];
+    }
+  }
+  /** Lights that move or change: frog halos, fireflies, lit crystals, the performer's spotlight. */
+  private movingLights(time: number): Light[] {
+    const lights: Light[] = [];
+    const kind = mapKind(this.mapId);
+    for (const [id, avatar] of this.avatars) {
+      const self = id === this.selfId, { x, y } = avatar.root;
+      lights.push({ x, y: y - 26, radius: self ? 120 : 80, intensity: self ? 0.75 : 0.55 });
+      if (kind === 'palco' && onStage(avatar.root)) lights.push({ x, y: y - 30, radius: 150, intensity: 1, color: 0xfff0c0, glow: 0.22 });
+    }
+    if (kind === 'floresta') for (let i = 0; i < 14; i++) {
+      lights.push({ x: 80 + (i * 263) % 1040 + Math.sin(time / 1700 + i * 1.7) * 70, y: 170 + (i * 149) % 560 + Math.cos(time / 1300 + i * 2.3) * 45,
+        radius: 34, intensity: 0.5 + Math.sin(time / 300 + i) * 0.3, color: 0xf6ff8a, glow: 0.9 });
+    }
+    if (kind === 'floresta') for (const [, fly] of this.goldenFlies) if (fly.visible) lights.push({ x: fly.x, y: fly.y, radius: 60, intensity: 0.8, color: 0xffe98a, glow: 0.6 });
+    if (kind === 'caverna') {
+      for (const c of CAVERNA.crystals) {
+        const lit = (this.crystals.get(c.id)?.litUntil ?? 0) > time, color = Phaser.Display.Color.HexStringToColor(c.color).color;
+        lights.push(lit ? { x: c.x, y: c.y - 30, radius: 200, intensity: 0.95, color, glow: 0.6, flicker: true } : { x: c.x, y: c.y - 30, radius: 60, intensity: 0.35, color, glow: 0.3 });
+      }
+      if (this.caveBloomUntil > time) lights.push({ x: 600, y: 450, radius: 700, intensity: 0.8, color: 0xd9c8ff, glow: 0.25 });
+    }
+    return lights;
+  }
+  /** Crystals light up while any frog stands close and stay lit for a while; all six at once make the cave glow. */
+  private updateCrystals(time: number) {
+    if (mapKind(this.mapId) !== 'caverna') return;
+    let allLit = true;
+    for (const c of CAVERNA.crystals) {
+      const crystal = this.crystals.get(c.id)!;
+      const touched = [...this.avatars.values()].some(a => Math.hypot(a.target.x - c.x, a.target.y - c.y) <= CAVERNA.touch);
+      const wasLit = crystal.litUntil > time;
+      if (touched) crystal.litUntil = time + CAVERNA.glowMs;
+      const lit = crystal.litUntil > time;
+      if (lit !== wasLit) {
+        crystal.image.setTexture(`crystal:${c.id}:${lit ? 'on' : 'off'}`);
+        if (lit && !this.calm()) { this.tweens.killTweensOf(crystal.image); crystal.image.setScale(1.15); this.tweens.add({ targets: crystal.image, scale: 1, duration: 300, ease: 'Back.Out' }); }
+      }
+      allLit &&= lit;
+    }
+    this.game.canvas.dataset.crystalsLit = String(CAVERNA.crystals.filter(c => this.crystals.get(c.id)!.litUntil > time).length);
+    if (allLit && this.caveBloomUntil < time - 8000) { this.caveBloomUntil = time + 4000; this.onCaveBloom(); }
+  }
+  onCaveBloom: () => void = () => {};
+  private calm() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  /** Updates the flower beds; a freshly watered bed pops and gets a few drops. */
+  setGarden(stages: GardenStages, wateredBy: string | null = null) {
+    const previous = this.garden;
+    this.garden = stages;
+    if (!this.ready || mapKind(this.mapId) !== 'jardim') return;
+    for (const [id, image] of this.beds) {
+      image.setTexture(this.bedTexture(id));
+      if (wateredBy && (stages[id] ?? 0) > (previous[id] ?? 0) && !this.calm()) {
+        image.setScale(0.9); this.tweens.add({ targets: image, scale: 1, duration: 280, ease: 'Back.Out' });
+        for (let i = 0; i < 4; i++) {
+          const drop = this.add.image(image.x - 24 + i * 16, image.y - 70, 'water-drop').setDepth(image.depth + 1);
+          this.tweens.add({ targets: drop, y: image.y - 20, alpha: 0, delay: i * 80, duration: 450, onComplete: () => drop.destroy() });
+        }
+      }
+    }
+    this.game.canvas.dataset.garden = JSON.stringify(stages);
   }
   create() {
     this.drawMap();
@@ -189,8 +317,11 @@ export class PlazaScene extends Phaser.Scene {
       const shopClicked = this.mapId === 'plaza' && Math.abs(clicked.x - SHOP.x) <= 70 && clicked.y >= SHOP.y - 124 && clicked.y <= SHOP.y + 26;
       const dockClicked = !!spot && Math.abs(clicked.x - spot.x) <= 44 &&
         clicked.y >= spot.y - 118 && clicked.y <= spot.y + 6;
+      const bed = this.mapId === 'jardim' ? JARDIM.beds.find(b => Math.abs(clicked.x - b.x) <= 66 && clicked.y >= b.y - 50 && clicked.y <= b.y + 26) : undefined;
+      const shelf = this.mapId === 'biblioteca' && clicked.y < BIBLIOTECA.wallBottom ? BIBLIOTECA.shelves.findIndex(sh => Math.abs(clicked.x - sh.x) <= 104) : -1;
       const point = portal ? portal.point : cabinetClicked ? ARCADE.interaction : fireflyClicked ? FIREFLY.interaction
-        : dockClicked ? spot!.interaction : shopClicked ? SHOP.interaction : clicked;
+        : dockClicked ? spot!.interaction : shopClicked ? SHOP.interaction : bed ? bed.access : shelf >= 0 ? BIBLIOTECA.shelves[shelf].access : clicked;
+      if (shelf >= 0) this.onBookshelf(shelf);
       if (!isWalkable(point, this.mapId)) { this.onInvalid(); return; }
       this.onMove(point);
       this.destination!.setPosition(point.x, point.y).setVisible(true).setAlpha(1).setScale(0.5);
@@ -219,6 +350,7 @@ export class PlazaScene extends Phaser.Scene {
     this.furniture.forEach(image => image.destroy());
     // Rugs lie flat under everyone; other pieces sort by their base like the frogs.
     this.furniture = layout.map(f => this.add.image(f.x, f.y, `furniture:${f.itemId}`).setOrigin(0.5, f.itemId === 'rug' ? 0.6 : 1).setDepth(f.itemId === 'rug' ? 1 : f.y));
+    this.lighting.setLights(this.roomLights());
   }
   /** Golden flies already caught today disappear from the trail. */
   setFoundFlies(found: readonly string[], caught?: string) {
@@ -280,19 +412,14 @@ export class PlazaScene extends Phaser.Scene {
     if (this.ready) this.applyNight(true);
   }
   private applyNight(animate: boolean) {
-    if (!this.nightOverlay) return;
-    const targets = [this.nightOverlay, ...this.lampGlows];
-    this.tweens.killTweensOf(targets);
-    if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.tweens.add({ targets, alpha: this.night ? 1 : 0, duration: 900 });
-    } else targets.forEach(target => target.setAlpha(this.night ? 1 : 0));
+    this.lighting.setNight(this.night, animate);
     this.game.canvas.dataset.timeOfDay = this.night ? 'night' : 'day';
   }
   setPlayers(players: Player[]) {
     this.pending = players;
     if (!this.ready) return;
     const ids = new Set(players.map(p => p.id));
-    for (const [id, avatar] of this.avatars) if (!ids.has(id)) { avatar.root.destroy(); avatar.pet?.destroy(); this.avatars.delete(id); this.removeBubble(id); }
+    for (const [id, avatar] of this.avatars) if (!ids.has(id)) { avatar.root.destroy(); avatar.label.destroy(); avatar.pet?.destroy(); avatar.spot?.destroy(); this.avatars.delete(id); this.removeBubble(id); }
     for (const player of players) {
       const existing = this.avatars.get(player.id);
       if (existing) { existing.target = player; this.applyAppearance(existing); continue; }
@@ -307,8 +434,9 @@ export class PlazaScene extends Phaser.Scene {
       const visual = this.add.container(0, -29, [base, layers.outfit, layers.glasses, layers.hat, hand]);
       const label = this.add.text(0, 18, player.nickname, {
         fontFamily: 'Trebuchet MS, sans-serif', fontSize: '14px', fontStyle: 'bold', color: '#294a36', backgroundColor: '#fff9e5', padding: { x: 8, y: 4 }
-      }).setOrigin(0.5, 0);
-      const root = this.add.container(player.x, player.y, [shadow, visual, label]);
+      }).setOrigin(0.5, 0).setPosition(player.x, player.y + 18).setDepth(LABEL_DEPTH);
+      // Name tags float above the night so everyone stays easy to find.
+      const root = this.add.container(player.x, player.y, [shadow, visual]);
       const avatar = { root, visual, base, layers, hand, label, shadow, rendered: '', target: player, phase: this.avatars.size * 2.1 };
       this.avatars.set(player.id, avatar);
       this.applyAppearance(avatar);
@@ -333,11 +461,14 @@ export class PlazaScene extends Phaser.Scene {
     avatar.rendered = key;
   }
   showBubble(id: string, text: string, emote = false) {
-    if (!this.ready || !this.avatars.has(id)) return;
+    const avatar = this.avatars.get(id);
+    if (!this.ready || !avatar) return;
     this.removeBubble(id);
-    const label = this.add.text(0, 0, text.replace(/\s+/g, ' '), { fontFamily: 'Trebuchet MS, Segoe UI Emoji, sans-serif', fontSize: emote ? '30px' : '17px', color: '#294a36', wordWrap: { width: 225, useAdvancedWrap: true }, align: 'center', lineSpacing: 3, padding: emote ? { y: 4 } : undefined }).setOrigin(0.5, 1);
+    // On the stage, speech gets the microphone: bigger letters and a golden frame.
+    const mic = !emote && this.mapId === 'palco' && onStage(avatar.target);
+    const label = this.add.text(0, 0, (mic ? '🎤 ' : '') + text.replace(/\s+/g, ' '), { fontFamily: 'Trebuchet MS, Segoe UI Emoji, sans-serif', fontSize: emote ? '30px' : mic ? '22px' : '17px', color: '#294a36', wordWrap: { width: 225, useAdvancedWrap: true }, align: 'center', lineSpacing: 3, padding: emote ? { y: 4 } : undefined }).setOrigin(0.5, 1);
     const w = Math.max(label.width + 24, 45), h = label.height + (emote ? 14 : 21);
-    const panel = this.add.graphics().fillStyle(0xfffef5, 1).lineStyle(2, 0x729768, 0.75);
+    const panel = this.add.graphics().fillStyle(mic ? 0xfff6d8 : 0xfffef5, 1).lineStyle(mic ? 3.5 : 2, mic ? 0xd9a02b : 0x729768, mic ? 1 : 0.75);
     panel.fillRoundedRect(-w / 2, -h + 8, w, h, 12).strokeRoundedRect(-w / 2, -h + 8, w, h, 12);
     panel.fillTriangle(-6, 8, 6, 8, 0, 16);
     const object = this.add.container(0, 0, [panel, label]).setDepth(3000);
@@ -348,6 +479,8 @@ export class PlazaScene extends Phaser.Scene {
   removeBubble(id: string) { this.bubbles.get(id)?.object.destroy(); this.bubbles.delete(id); }
   clearBubbles() { for (const id of this.bubbles.keys()) this.removeBubble(id); }
   update(time: number, delta: number) {
+    this.updateCrystals(time);
+    this.lighting.update(time, this.movingLights(time));
     for (const [id, avatar] of this.avatars) {
       const { root, visual, target } = avatar;
       const blend = 1 - Math.exp(-delta / 70);
@@ -358,7 +491,7 @@ export class PlazaScene extends Phaser.Scene {
       const hopping = theater || grounded ? 0 : target.moving ? Math.abs(Math.sin(time / 105 + avatar.phase)) * 8
         : action === 'dance' ? Math.abs(Math.sin(time / 160)) * 13 : Math.sin(time / 420 + avatar.phase) * 1.2;
       visual.y = (theater ? -58 : grounded ? -24 : -29) - hopping;
-      avatar.label.y = theater ? -8 : 18;
+      avatar.label.setPosition(root.x, root.y + (theater ? -8 : 18));
       avatar.shadow.y = theater ? -16 : 1;
       const facing = action === 'dance' ? (Math.floor(time / 480) % 2 ? -1 : 1) : target.facing;
       // Sitting on the grass is a front-facing crouch; the cinema art shows the frog from behind.
@@ -366,6 +499,7 @@ export class PlazaScene extends Phaser.Scene {
       visual.setAngle(target.moving ? Math.sin(time / 105 + avatar.phase) * 3 : action === 'dance' ? Math.sin(time / 160) * 9 : action === 'wave' ? Math.sin(time / 110) * 6 : 0);
       avatar.hand.setVisible(action === 'wave').setAngle(Math.sin(time / 110) * 28);
       this.updatePet(avatar, time, delta);
+      this.updateSpot(avatar, time);
       if (id === this.selfId) {
         this.focusRing?.setVisible(true).setPosition(root.x, root.y + (theater ? -16 : 1)).setDepth(root.y - 0.5);
         this.game.canvas.dataset.seatId = target.seatId ?? '';
@@ -379,6 +513,13 @@ export class PlazaScene extends Phaser.Scene {
         }
       }
     }
+  }
+  /** A frog on the stage stands in a warm circle of light, day or night. */
+  private updateSpot(avatar: Avatar, time: number) {
+    const lit = this.mapId === 'palco' && onStage(avatar.root);
+    if (!lit) { avatar.spot?.setVisible(false); return; }
+    avatar.spot ??= this.add.ellipse(0, 0, 110, 38, 0xfff3b0, 0.4).setBlendMode(Phaser.BlendModes.ADD);
+    avatar.spot.setVisible(true).setPosition(avatar.root.x, avatar.root.y + 2).setDepth(avatar.root.y - 1).setAlpha(0.35 + Math.sin(time / 400) * 0.05);
   }
   // The tadpole trails behind its frog and wiggles; it waits beside the chair while the frog sits.
   private updatePet(avatar: Avatar, time: number, delta: number) {

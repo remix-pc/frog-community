@@ -1,0 +1,19 @@
+.library-card {
+  position: absolute;
+  z-index: 5;
+  right: 22px;
+  top: 100px;
+  width: 290px;
+  padding: 14px 16px 14px;
+  border: 1px solid #e4d3ad;
+  border-radius: 14px;
+  background: #fdf8ea;
+  box-shadow: 0 8px 28px #3a261726;
+  color: #4d3320;
+}
+.library-head { display: flex; justify-content: space-between; align-items: center; }
+.library-head .eyebrow { color: #a07a4a; }
+.library-card h2 { font-family: Georgia, serif; font-weight: 400; font-size: 20px; margin: 6px 0 8px; letter-spacing: -.4px; }
+.library-card p { font-size: 12px; line-height: 1.7; margin: 0 0 12px; color: #6e5338; }
+.library-next { border: 0; background: transparent; padding: 0; font-size: 11px; font-weight: bold; color: #6f8f5e; }
+.library-next:hover { text-decoration: underline; }

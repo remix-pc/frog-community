@@ -21,6 +21,7 @@ import { CARD_MATCH, collectionOf, PACK, parseCardPlay, CARDS, sortCards } from 
 import { forestDay, foundToday, GOLDEN_FLY, goldenFlyAt } from '../shared/forest.js';
 import { CardMatch } from './cards.js';
 import { dojoTableOf } from '../shared/rooms.js';
+import { Garden, gardenBedAt } from '../shared/garden.js';
 
 export function createGameServer(options: { scorePath?: string; frogPath?: string; arcadeNow?: () => number; cardsNow?: () => number; cardsRng?: () => number } = {}) {
   const app = express();
@@ -165,6 +166,22 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       void sendWallet(player);
     });
   };
+  // --- Flower beds in the Jardim: a frog standing still at a bed waters it once per visit. ---
+  const garden = new Garden(Date.now());
+  const watering = new Map<string, string>();
+  let gardenSent = '';
+  const sendGarden = (wateredBy: string | null = null) => {
+    const stages = garden.stages(Date.now());
+    gardenSent = JSON.stringify(stages);
+    io.to('jardim').emit('garden:state', stages, wateredBy);
+  };
+  const tendGarden = (player: Player) => {
+    const bed = player.moving ? undefined : gardenBedAt(player);
+    if (!bed) { if (!player.moving) watering.delete(player.id); return; }
+    if (watering.get(player.id) === bed.id) return;
+    watering.set(player.id, bed.id);
+    if (garden.water(bed.id, Date.now())) sendGarden(player.id);
+  };
   const moveTo = (player: Player, destination: MapId, at: Point) => {
     const socket = io.sockets.sockets.get(player.id);
     if (!socket) return;
@@ -181,6 +198,8 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
     void socket.join(destination);
     socket.emit('world:state', snapshot(destination));
     if (destination === 'floresta') socket.emit('forest:found', foundToday(frogs.peek(player.nickname)?.forest, forestDay()), null);
+    if (destination === 'jardim') socket.emit('garden:state', garden.stages(Date.now()), null);
+    watering.delete(player.id);
     socket.to(destination).emit('player:joined', player);
     notifyFriendsOf(player);
   };
@@ -211,6 +230,7 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       for (const requests of cardInvites.values()) requests.delete(socket.id);
       paths.delete(socket.id);
       waveEnds.delete(socket.id);
+      watering.delete(socket.id);
       pendingFriends.delete(socket.id);
       for (const requests of pendingFriends.values()) requests.delete(socket.id);
       const player = players.get(socket.id);
@@ -614,8 +634,11 @@ export function createGameServer(options: { scorePath?: string; frogPath?: strin
       const portal = playing(player.id) ? null : portalAt(player, player.mapId);
       if (portal) moveTo(player, portal.destination, portal.arrival);
       else if (player.mapId === 'floresta') collectGoldenFly(player);
+      else if (player.mapId === 'jardim') tendGarden(player);
     }
     for (const player of seated) tryDojoTable(player);
+    // Wilting happens with time alone; tell the garden's visitors when a bed changes.
+    if (occupants('jardim').length && JSON.stringify(garden.stages(Date.now())) !== gardenSent) sendGarden();
     for (const mapId of new Set([...players.values()].map(p => p.mapId))) io.to(mapId).emit('world:positions', occupants(mapId));
   }, 100);
   return {

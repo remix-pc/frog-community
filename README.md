@@ -77,9 +77,18 @@ Cada apelido tem uma toca, uma salinha cavada na margem do lago. O botão 🏠 n
 
 Móveis são comprados no mercadinho (aba **Toca**): tapete, mesa de cogumelo, luminária de vagalume, sofá de folha, vaso de planta, quadro e rádio. Na sua toca, o botão 🪑 abre o modo decorar: escolha um móvel e clique no chão para colocá-lo (de novo, para mudá-lo de lugar), ou clique num móvel para tirá-lo. Cada móvel aparece uma vez, até 15 por toca; a decoração fica salva e é vista por quem estiver dentro.
 
-## Dia e noite na praça
+## Dia e noite no brejo
 
-A praça segue o horário de São Paulo (`America/Sao_Paulo`): dia das **06h às 17h59**, noite das **18h às 05h59**. À noite, o cenário escurece suavemente e seis luminárias iluminam os caminhos. A aparência é atualizada automaticamente com a página aberta e ao voltar para a aba. É necessário que o relógio do dispositivo esteja correto.
+O brejo segue o horário de São Paulo (`America/Sao_Paulo`): dia das **06h às 17h59**, noite das **18h às 05h59**. À noite, cada lugar escurece num tom azul-índigo e as luzes abrem círculos de claridade de verdade: luminárias na praça, no cinema e no jardim, lanternas no dojo, velas no café, abajures na biblioteca, a lua refletida na lagoa, cogumelos e vagalumes na floresta e a luminária de vagalume na toca, se você tiver uma. Lugares internos só ficam mais aconchegantes. Todo sapo carrega uma pequena luz própria e os apelidos continuam legíveis por cima da escuridão. A Caverna dos Cristais é escura até de dia.
+
+A aparência é atualizada automaticamente com a página aberta e ao voltar para a aba. É necessário que o relógio do dispositivo esteja correto. Para ver um modo específico, acrescente `?hora=noite` ou `?hora=dia` ao endereço (por exemplo `http://localhost:5173/?hora=noite`).
+
+## Novos cantinhos
+
+- **Caverna dos Cristais** — pela saída esquerda da Trilha da Floresta. Encoste nos seis cristais para acendê-los: cada um brilha por 20 segundos e ilumina a caverna. Com os seis acesos ao mesmo tempo, a caverna inteira brilha. Chame os amigos para acender juntos.
+- **Jardim de Flores** — pela saída direita da Lagoa Grande. Clique num canteiro para caminhar até ele e regá-lo; cada visita faz as flores crescerem um estágio (broto, botão, flor). Canteiros sem rega murcham um estágio a cada 10 minutos. O jardim é o mesmo para todos e recomeça quando o servidor reinicia. Há dois bancos para sentar.
+- **Biblioteca do Brejo** — pela saída esquerda do Café. Clique numa estante para ler uma curiosidade, um conto ou uma receita do brejo; **Outro livro desta estante** sorteia mais um. Há mesas de leitura com cadeiras.
+- **Palco do Brejo** — pela saída direita do Café. Quem sobe no palco ganha um holofote, e suas mensagens aparecem em balões maiores com moldura dourada e 🎤. A plateia senta nas almofadas.
 
 ## Cinema do Brejo
 

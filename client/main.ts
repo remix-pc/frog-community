@@ -11,7 +11,8 @@ import { EmoteUI } from './emotes';
 import { MUD } from '../shared/mud';
 import { appearanceItem, PETS, type PetId } from '../shared/shop';
 import { ShopUI } from './shop';
-import { ROOM_INFO } from '../shared/rooms';
+import { onStage, ROOM_INFO, seatsOf } from '../shared/rooms';
+import { LibraryUI } from './library';
 import { GOLDEN_FLIES, GOLDEN_FLY } from '../shared/forest';
 import { CardsUI } from './cards';
 import { FriendsUI } from './friends';
@@ -73,6 +74,9 @@ function el<T extends HTMLElement = HTMLElement>(id: string) { return document.g
 const socket: Socket<ServerEvents, ClientEvents> = io({ autoConnect: true, reconnection: true });
 const { scene } = createPlaza(el('world'));
 const twitchScreen = createTwitchScreen(el('world'));
+const library = new LibraryUI();
+scene.onBookshelf = shelf => library.open(shelf);
+scene.onCaveBloom = () => toast('Todos os cristais acesos! A caverna inteira brilha. ✨');
 function updateTimeOfDay() {
   const night = isNightInSaoPaulo();
   scene.setNight(night);
@@ -344,13 +348,13 @@ function applyWorld(state: WorldState) {
   scene.setFurniture(state.toca?.furniture ?? []);
   scene.setMap(currentMap); scene.clearBubbles(); scene.setPlayers(players);
   twitchScreen.setMap(currentMap);
-  arcade.reset(); firefly.reset(); fishing.reset(); shop.reset();
+  arcade.reset(); firefly.reset(); fishing.reset(); shop.reset(); library.close();
   toca.enterMap(currentMap, state.toca?.furniture ?? []);
   place = placeOf(state);
   const cinema = place.kind === 'cinema', name = place.name;
   const panel = document.querySelector<HTMLElement>('.world-panel')!;
   panel.dataset.mapId = currentMap; panel.dataset.mapKind = place.kind;
-  const seats = place.kind === 'cinema' || place.kind === 'dojo' || place.kind === 'cafe';
+  const seats = seatsOf(currentMap).length > 0;
   panel.setAttribute('aria-label', `${name}: clique no chão para andar${seats ? ' ou em um lugar para sentar' : ''}`);
   document.querySelector('.location-card h1')!.textContent = name;
   document.querySelector('.location-card small')!.textContent = place.subtitle;
@@ -369,6 +373,10 @@ function applyWorld(state: WorldState) {
     : place.kind === 'dojo' ? 'Sente numa almofada para duelar<span class="help-separator"></span>Quem sentar à frente vira seu rival'
     : place.kind === 'floresta' ? '<span class="mouse-icon"></span>Explore a trilha<span class="help-separator"></span>Ache as moscas douradas escondidas'
     : place.kind === 'cafe' ? 'Clique numa cadeira para sentar<span class="help-separator"></span><kbd>Enter</kbd> para conversar'
+    : place.kind === 'caverna' ? '<span class="mouse-icon"></span>Encoste nos cristais para acendê-los<span class="help-separator"></span>Acenda os seis juntos'
+    : place.kind === 'jardim' ? 'Clique num canteiro para regar<span class="help-separator"></span>Sente num banco para conversar'
+    : place.kind === 'biblioteca' ? 'Clique numa estante para ler<span class="help-separator"></span>Sente numa mesa de leitura'
+    : place.kind === 'palco' ? 'Suba no palco e ganhe o microfone<span class="help-separator"></span>Sente numa almofada para assistir'
     : place.kind === 'toca' ? '<span class="mouse-icon"></span>Clique no chão para andar<span class="help-separator"></span>A porta embaixo leva à praça'
     : '<span class="mouse-icon"></span>Clique no chão para explorar<span class="help-separator"></span><kbd>Enter</kbd> para conversar<span class="help-separator"></span><kbd>E</kbd> emotes';
   renderMessages(); renderPeople(); controls();
@@ -439,7 +447,7 @@ socket.on('connect', () => { status('Conectado ao brejo', true); if (profile) en
 socket.on('disconnect', () => { savingAppearance = false; closeAppearance(); joined = false; joining = false; arcade.reset(); firefly.reset(); fishing.reset(); shop.reset(); friends.reset(); cards.reset(); players = []; scene.setPlayers([]); scene.clearBubbles(); renderPeople(); status('Reconectando…', false); controls(); });
 socket.on('connect_error', () => { status('Tentando conectar…', false); controls(); });
 socket.on('world:state', state => { if (joined) applyWorld(state); });
-socket.on('world:positions', current => { if (joined) { players = current.filter(p => p.mapId === currentMap); scene.setPlayers(players); const self = players.find(p => p.id === selfId); if (self) { arcade.update(self); firefly.update(self); fishing.update(self); shop.update(self); el('self-detail').textContent = self.seatId ? (place.kind === 'cinema' ? 'De frente para o telão' : place.kind === 'dojo' ? 'Esperando um rival na mesa' : `Sentado ${place.at}`) : `De boa ${place.at}`; } } });
+socket.on('world:positions', current => { if (joined) { players = current.filter(p => p.mapId === currentMap); scene.setPlayers(players); const self = players.find(p => p.id === selfId); if (self) { arcade.update(self); firefly.update(self); fishing.update(self); shop.update(self); el('self-detail').textContent = place.kind === 'palco' && onStage(self) ? 'No palco, com o microfone! 🎤' : self.seatId ? (place.kind === 'cinema' ? 'De frente para o telão' : place.kind === 'dojo' ? 'Esperando um rival na mesa' : `Sentado ${place.at}`) : `De boa ${place.at}`; } } });
 socket.on('player:joined', player => { if (!joined || player.mapId !== currentMap) return; players = [...players.filter(p => p.id !== player.id), player]; scene.setPlayers(players); renderPeople(); toast(`${player.nickname} deu um pulo ${place.at}.`); });
 socket.on('player:appearance', (id, appearance) => {
   players = players.map(player => player.id === id ? { ...player, appearance } : player);
@@ -468,6 +476,11 @@ scene.onThrow = point => {
   if (Math.hypot(point.x - self.x, point.y - self.y) > MUD.range) { toast('Longe demais! Mire mais perto do seu sapo.'); return; }
   socket.emit('mud:throw', point);
 };
+socket.on('garden:state', (stages, wateredBy) => {
+  if (!joined) return;
+  scene.setGarden(stages, wateredBy);
+  if (wateredBy === selfId) toast('Você regou o canteiro! As flores agradecem. 💧');
+});
 socket.on('mud:thrown', mud => { if (joined) scene.throwMud(mud.from, mud.to); });
 socket.on('forest:found', (found, caught) => {
   scene.setFoundFlies(found, caught ?? undefined);

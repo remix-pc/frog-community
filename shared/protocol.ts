@@ -6,6 +6,7 @@ import type { FishingAction, FishingState } from './fishing.js';
 import type { PetId } from './shop.js';
 import type { RoomId } from './rooms.js';
 import type { CardMatchView, CardPlay } from './cards.js';
+import type { GardenStages } from './garden.js';
 export const COLORS = [
   { name: 'Folha', hex: '#80b85c' }, { name: 'Menta', hex: '#65b79b' },
   { name: 'Lago', hex: '#66b6cd' }, { name: 'Lavanda', hex: '#aa91c9' },
@@ -121,6 +122,7 @@ export interface ServerEvents {
   'cards:declined': (nickname: string) => void;
   'cards:state': (match: CardMatchView) => void;
   'forest:found': (found: string[], caught: string | null) => void;
+  'garden:state': (stages: GardenStages, wateredBy: string | null) => void;
 }
 export function parseProfile(value: unknown): Profile | null {
   if (!value || typeof value !== 'object') return null;

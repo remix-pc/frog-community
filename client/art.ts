@@ -112,13 +112,6 @@ export function lampSvg(): string {
     <path d="M25 24v-5h8v5" fill="#8a9a69" stroke="#3d5548" stroke-width="2"/>
     <path d="M22 44h14" stroke="#d6c77e" stroke-width="2"/>`);
 }
-export function lampGlowSvg(): string {
-  return svg(480, 480, `<defs><radialGradient id="glow"><stop stop-color="#fff4bc" stop-opacity=".48"/><stop offset=".26" stop-color="#fce9ae" stop-opacity=".3"/><stop offset=".68" stop-color="#f7e3aa" stop-opacity=".1"/><stop offset="1" stop-color="#f7e3aa" stop-opacity="0"/></radialGradient></defs>
-    <circle cx="240" cy="240" r="239" fill="url(#glow)"/><circle cx="240" cy="240" r="9" fill="#fff6c8" opacity=".9"/>`);
-}
-export function nightOverlaySvg(): string {
-  return svg(1200, 800, `<rect width="1200" height="800" fill="#102841" fill-opacity=".44"/>`);
-}
 export function groundSvg(): string {
   let details = '';
   // Deterministic handmade scenery, no external assets or fonts.

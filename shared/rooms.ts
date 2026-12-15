@@ -3,7 +3,7 @@ import { CINEMA_SEATS, PORTALS } from './cinema.js';
 import { isTocaMap, TOCA } from './toca.js';
 
 // Every public place in the brejo. Burrows (`toca:<owner>`) are private and share one layout.
-export const ROOM_IDS = ['plaza', 'cinema', 'dojo', 'lagoa', 'floresta', 'cafe'] as const;
+export const ROOM_IDS = ['plaza', 'cinema', 'dojo', 'lagoa', 'floresta', 'cafe', 'caverna', 'jardim', 'biblioteca', 'palco'] as const;
 export type RoomId = (typeof ROOM_IDS)[number];
 
 export const inEllipse = (p: Point, x: number, y: number, rx: number, ry: number) => ((p.x - x) / rx) ** 2 + ((p.y - y) / ry) ** 2 <= 1;
@@ -76,12 +76,84 @@ const cafeWalkable = (p: Point) => p.y > CAFE.wallBottom
   && !CAFE.tables.some(t => inEllipse(p, t.x, t.y, 52, 32))
   && !CAFE.plants.some(pl => Math.hypot(p.x - pl.x, p.y - pl.y) < 26);
 
+// --- Caverna dos Cristais: always dim; crystals light up while a frog is close. ---
+export const CAVERNA = {
+  wallBottom: 170,
+  crystals: [
+    { id: 'c1', x: 250, y: 280, color: '#7fe3ff' }, { id: 'c2', x: 560, y: 240, color: '#c79bff' }, { id: 'c3', x: 890, y: 290, color: '#8dffc4' },
+    { id: 'c4', x: 330, y: 600, color: '#ff9bd2' }, { id: 'c5', x: 720, y: 660, color: '#ffe17a' }, { id: 'c6', x: 1000, y: 610, color: '#7fb0ff' },
+  ],
+  stalagmites: [{ x: 440, y: 420, scale: 1 }, { x: 820, y: 450, scale: 1.1 }, { x: 170, y: 720, scale: 0.9 }, { x: 1090, y: 260, scale: 0.85 }],
+  pool: { x: 600, y: 520, rx: 110, ry: 40 },
+  /** How close a frog's feet must be to light a crystal, and how long it stays lit. */
+  touch: 70, glowMs: 20_000,
+} as const;
+export type Crystal = (typeof CAVERNA.crystals)[number];
+export const crystalNear = (p: Point): Crystal | undefined => CAVERNA.crystals.find(c => Math.hypot(p.x - c.x, p.y - c.y) <= CAVERNA.touch);
+const cavernaWalkable = (p: Point) => p.y > CAVERNA.wallBottom
+  && !CAVERNA.crystals.some(c => inEllipse(p, c.x, c.y, 30, 18))
+  && !CAVERNA.stalagmites.some(s => inEllipse(p, s.x, s.y, 34 * s.scale, 20 * s.scale))
+  && !inEllipse(p, CAVERNA.pool.x, CAVERNA.pool.y, CAVERNA.pool.rx + 16, CAVERNA.pool.ry + 14);
+
+// --- Jardim de Flores: a fountain, flower beds frogs water together, and two benches. ---
+export const JARDIM = {
+  hedgeBottom: 150,
+  fountain: { x: 620, y: 430, rx: 95, ry: 52 },
+  lanterns: [{ x: 170, y: 250 }, { x: 1060, y: 250 }, { x: 440, y: 440 }, { x: 800, y: 440 }],
+  benches: [{ x: 210, y: 530 }, { x: 1020, y: 400 }],
+  /** Flower beds; frogs water a bed by standing at its `access` point, just below it. */
+  beds: [
+    { id: 'b1', x: 330, y: 240 }, { id: 'b2', x: 540, y: 220 }, { id: 'b3', x: 740, y: 220 }, { id: 'b4', x: 930, y: 250 },
+    { id: 'b5', x: 380, y: 620 }, { id: 'b6', x: 560, y: 680 }, { id: 'b7', x: 760, y: 680 }, { id: 'b8', x: 940, y: 620 },
+  ].map(b => ({ ...b, access: { x: b.x, y: b.y + 44 } })),
+  seatOffset: 32,
+} as const;
+export const JARDIM_SEATS: Seat[] = JARDIM.benches.flatMap((b, i) => ([
+  { id: `jardim-${i + 1}a`, x: b.x - JARDIM.seatOffset, y: b.y, access: { x: b.x - JARDIM.seatOffset, y: b.y }, facing: 1 },
+  { id: `jardim-${i + 1}b`, x: b.x + JARDIM.seatOffset, y: b.y, access: { x: b.x + JARDIM.seatOffset, y: b.y }, facing: -1 },
+] satisfies Seat[]));
+const jardimWalkable = (p: Point) => p.y > JARDIM.hedgeBottom
+  && !inEllipse(p, JARDIM.fountain.x, JARDIM.fountain.y, JARDIM.fountain.rx + 14, JARDIM.fountain.ry + 12)
+  && !JARDIM.beds.some(b => inEllipse(p, b.x, b.y, 62, 26))
+  && !JARDIM.lanterns.some(l => Math.hypot(p.x - l.x, p.y - l.y) < 14);
+
+// --- Biblioteca do Brejo: shelves on the back wall, reading tables with lamps. ---
+export const BIBLIOTECA = {
+  wallBottom: 190,
+  shelves: [190, 440, 760, 1010].map(x => ({ x, access: { x, y: 230 } })),
+  tables: [{ x: 360, y: 450 }, { x: 840, y: 450 }, { x: 600, y: 640 }],
+  seatOffset: 82,
+} as const;
+export const BIBLIOTECA_SEATS: Seat[] = BIBLIOTECA.tables.flatMap((t, i) => ([
+  { id: `biblioteca-${i + 1}a`, x: t.x - BIBLIOTECA.seatOffset, y: t.y + 8, access: { x: t.x - BIBLIOTECA.seatOffset, y: t.y + 8 }, facing: 1 },
+  { id: `biblioteca-${i + 1}b`, x: t.x + BIBLIOTECA.seatOffset, y: t.y + 8, access: { x: t.x + BIBLIOTECA.seatOffset, y: t.y + 8 }, facing: -1 },
+] satisfies Seat[]));
+const bibliotecaWalkable = (p: Point) => p.y > BIBLIOTECA.wallBottom
+  && !BIBLIOTECA.tables.some(t => inBox(p, t.x, t.y, 60, 26));
+
+// --- Palco do Brejo: a stage with spotlights and cushions for the audience. ---
+export const PALCO = {
+  wallBottom: 150,
+  stage: { left: 330, right: 870, top: 165, bottom: 330 },
+  spotlights: [{ x: 250, y: 360 }, { x: 950, y: 360 }],
+  cushions: [
+    { x: 420, y: 470 }, { x: 540, y: 470 }, { x: 660, y: 470 }, { x: 780, y: 470 },
+    { x: 360, y: 580 }, { x: 480, y: 580 }, { x: 600, y: 580 }, { x: 720, y: 580 }, { x: 840, y: 580 },
+  ],
+} as const;
+export const onStage = (p: Point) => p.x >= PALCO.stage.left && p.x <= PALCO.stage.right && p.y >= PALCO.stage.top && p.y <= PALCO.stage.bottom;
+export const PALCO_SEATS: Seat[] = PALCO.cushions.map((c, i) => ({ id: `palco-${i + 1}`, x: c.x, y: c.y, access: { x: c.x, y: c.y }, facing: c.x < 600 ? 1 : -1 }));
+const palcoWalkable = (p: Point) => p.y > PALCO.wallBottom
+  && !PALCO.spotlights.some(s => Math.hypot(p.x - s.x, p.y - s.y) < 22);
+
 /** Walkability for the rooms defined here; the plaza and cinema keep theirs in world.ts. */
 export const ROOM_WALKABLE: Partial<Record<RoomId, (p: Point) => boolean>> = {
   dojo: dojoWalkable, lagoa: lagoaWalkable, floresta: florestaWalkable, cafe: cafeWalkable,
+  caverna: cavernaWalkable, jardim: jardimWalkable, biblioteca: bibliotecaWalkable, palco: palcoWalkable,
 };
 
-// Plaza exits sit at the edges, on the paths. Each room has one way back.
+// Plaza exits sit at the edges, on the paths. Each room has one way back. Arrivals in the newer
+// rooms sit a little below the exit so the portal sign never hides the frog.
 export const ROOM_PORTALS: Record<RoomId, Portal[]> = {
   plaza: [
     { ...PORTALS.plaza, label: 'Cinema' },
@@ -92,13 +164,27 @@ export const ROOM_PORTALS: Record<RoomId, Portal[]> = {
   ],
   cinema: [{ ...PORTALS.cinema, label: 'Praça' }],
   dojo: [{ point: { x: 600, y: 755 }, arrival: { x: 760, y: 150 }, destination: 'plaza', label: 'Praça' }],
-  floresta: [{ point: { x: 1160, y: 455 }, arrival: { x: 105, y: 455 }, destination: 'plaza', label: 'Praça' }],
+  floresta: [
+    { point: { x: 1160, y: 455 }, arrival: { x: 105, y: 455 }, destination: 'plaza', label: 'Praça' },
+    { point: { x: 40, y: 455 }, arrival: { x: 1050, y: 510 }, destination: 'caverna', label: 'Caverna' },
+  ],
   // Exits stay out of the bottom-left corner, which the chat panel covers.
-  lagoa: [{ point: { x: 40, y: 420 }, arrival: { x: 1100, y: 565 }, destination: 'plaza', label: 'Praça' }],
-  cafe: [{ point: { x: 600, y: 160 }, arrival: { x: 475, y: 712 }, destination: 'plaza', label: 'Praça' }],
+  lagoa: [
+    { point: { x: 40, y: 420 }, arrival: { x: 1100, y: 565 }, destination: 'plaza', label: 'Praça' },
+    { point: { x: 1160, y: 600 }, arrival: { x: 130, y: 460 }, destination: 'jardim', label: 'Jardim' },
+  ],
+  cafe: [
+    { point: { x: 600, y: 160 }, arrival: { x: 475, y: 712 }, destination: 'plaza', label: 'Praça' },
+    { point: { x: 40, y: 400 }, arrival: { x: 1060, y: 510 }, destination: 'biblioteca', label: 'Biblioteca' },
+    { point: { x: 1160, y: 640 }, arrival: { x: 130, y: 510 }, destination: 'palco', label: 'Palco' },
+  ],
+  caverna: [{ point: { x: 1160, y: 455 }, arrival: { x: 130, y: 515 }, destination: 'floresta', label: 'Floresta' }],
+  jardim: [{ point: { x: 40, y: 400 }, arrival: { x: 1080, y: 655 }, destination: 'lagoa', label: 'Lagoa' }],
+  biblioteca: [{ point: { x: 1160, y: 450 }, arrival: { x: 130, y: 460 }, destination: 'cafe', label: 'Café' }],
+  palco: [{ point: { x: 40, y: 450 }, arrival: { x: 1075, y: 690 }, destination: 'cafe', label: 'Café' }],
 };
 const CINEMA_THEATER: Seat[] = CINEMA_SEATS.map(s => ({ ...s, facing: 1, theater: true }));
-export const ROOM_SEATS: Record<RoomId, Seat[]> = { plaza: [], cinema: CINEMA_THEATER, dojo: DOJO_SEATS, lagoa: [], floresta: [], cafe: CAFE_SEATS };
+export const ROOM_SEATS: Record<RoomId, Seat[]> = { plaza: [], cinema: CINEMA_THEATER, dojo: DOJO_SEATS, lagoa: [], floresta: [], cafe: CAFE_SEATS, caverna: [], jardim: JARDIM_SEATS, biblioteca: BIBLIOTECA_SEATS, palco: PALCO_SEATS };
 
 const TOCA_PORTAL: Portal = { point: TOCA.door, arrival: TOCA.plazaArrival, destination: 'plaza', label: 'Praça' };
 export const portalsOf = (mapId: MapId): Portal[] => isTocaMap(mapId) ? [TOCA_PORTAL] : ROOM_PORTALS[mapId];
@@ -116,4 +202,8 @@ export const ROOM_INFO: Record<RoomId, { name: string; at: string; to: string; t
   lagoa: { name: 'Lagoa Grande', at: 'na lagoa', to: 'a lagoa', tab: 'Na lagoa ', chat: 'Fale com quem está na lagoa…', subtitle: 'SOL, AREIA E PESCARIA', where: 'Na lagoa' },
   floresta: { name: 'Trilha da Floresta', at: 'na floresta', to: 'a floresta', tab: 'Na floresta ', chat: 'Cochiche com quem está na trilha…', subtitle: 'PROCURE AS MOSCAS DOURADAS', where: 'Na floresta' },
   cafe: { name: 'Café do Brejo', at: 'no café', to: 'o café', tab: 'No café ', chat: 'Puxe papo com o pessoal do café…', subtitle: 'UM CAFEZINHO E UM PAPO', where: 'No café' },
+  caverna: { name: 'Caverna dos Cristais', at: 'na caverna', to: 'a caverna', tab: 'Na caverna ', chat: 'Sussurre com quem está na caverna…', subtitle: 'ENCOSTE NOS CRISTAIS PARA ACENDÊ-LOS', where: 'Na caverna' },
+  jardim: { name: 'Jardim de Flores', at: 'no jardim', to: 'o jardim', tab: 'No jardim ', chat: 'Converse entre as flores…', subtitle: 'REGUE OS CANTEIROS COM OS AMIGOS', where: 'No jardim' },
+  biblioteca: { name: 'Biblioteca do Brejo', at: 'na biblioteca', to: 'a biblioteca', tab: 'Na biblioteca ', chat: 'Fale baixinho com quem está lendo…', subtitle: 'HISTÓRIAS E CURIOSIDADES DO BREJO', where: 'Na biblioteca' },
+  palco: { name: 'Palco do Brejo', at: 'no palco', to: 'o palco', tab: 'No palco ', chat: 'Cante, conte uma piada, mande um alô…', subtitle: 'SUBA NO PALCO E SOLTE A VOZ', where: 'No palco' },
 };
